@@ -66,6 +66,7 @@
   .ext-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; font-size: 12px; background: #F8FAFC; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); }
   .ext-links a { color: var(--secondary); text-decoration: none; font-weight: 700; }
   .ext-links a:hover { text-decoration: underline; }
+  .existing-notice { display: none; margin-top: 6px; padding: 8px 10px; border-radius: 8px; background: var(--primary-light); border: 1px solid #FFD2B3; color: #B84A00; font-size: 12px; font-weight: 600; line-height: 1.4; }
 
   /* 책 카드 리스트 */
   .book-card { background: var(--card); border-radius: 14px; padding: 14px; margin-bottom: 12px; display: flex; gap: 14px; box-shadow: 0 2px 6px rgba(0,0,0,0.04); }
@@ -217,7 +218,8 @@
 
       <div class="form-group">
         <label>책 제목 *</label>
-        <input type="text" id="book-title" placeholder="예: I Am Not a Chair!" oninput="updateExternalSearchLinks()">
+        <input type="text" id="book-title" placeholder="예: I Am Not a Chair!" oninput="onTitleInput()">
+        <div class="existing-notice" id="existing-book-notice"></div>
       </div>
 
       <div class="row-2">
@@ -400,11 +402,74 @@
   let currentPhotoBase64 = '';
   let selectedReader = 'both';
 
+  // 띄어쓰기·대소문자·앞뒤 기호를 무시한 제목 정규화 키
+  function normalizeTitleKey(title) {
+    return (title || '')
+      .toLowerCase()
+      .replace(/[\s\u00A0]+/g, '')
+      .replace(/^[^a-z0-9\u3131-\u318e\uac00-\ud7a3\u4e00-\u9fff]+|[^a-z0-9\u3131-\u318e\uac00-\ud7a3\u4e00-\u9fff]+$/g, '');
+  }
+
+  function findExistingBookByTitle(title) {
+    const targetKey = normalizeTitleKey(title);
+    if (!targetKey) return null;
+    return appData.books.find(b => normalizeTitleKey(b.title) === targetKey) || null;
+  }
+
+  function onTitleInput() {
+    updateExternalSearchLinks();
+    updateExistingBookNotice();
+  }
+
+  function updateExistingBookNotice() {
+    const noticeEl = document.getElementById('existing-book-notice');
+    const titleVal = document.getElementById('book-title').value.trim();
+    const matched = findExistingBookByTitle(titleVal);
+
+    if (!matched) {
+      noticeEl.style.display = 'none';
+      noticeEl.innerText = '';
+      return;
+    }
+
+    const logTotal = Array.isArray(matched.logs) && matched.logs.length > 0
+      ? matched.logs.reduce((sum, item) => sum + (Number(item.count) || 0), 0)
+      : (Number(matched.count) || 1);
+    const lastLogDate = Array.isArray(matched.logs) && matched.logs.length > 0
+      ? [...matched.logs].map(x => x.date).filter(Boolean).sort().pop()
+      : matched.date;
+
+    noticeEl.innerText = `기존에 읽었던 기록이 있는 책입니다 ("${matched.title}" · 로그 누적 ${logTotal}회${lastLogDate ? ` · 최근 ${lastLogDate}` : ''}). 저장 시 내부 회독 로그가 함께 누적됩니다.`;
+    noticeEl.style.display = 'block';
+  }
+
+  // 날짜별 회독 로그({ date, count })를 날짜 오름차순으로 정렬·병합
+  function appendReadingLog(existingLogs, readDate, readCount) {
+    const cleanDate = readDate || new Date().toISOString().split('T')[0];
+    const addNum = Math.max(1, parseInt(readCount, 10) || 1);
+    const map = new Map();
+
+    if (Array.isArray(existingLogs)) {
+      existingLogs.forEach(entry => {
+        if (!entry || !entry.date) return;
+        const prev = map.get(entry.date) || 0;
+        map.set(entry.date, prev + (Math.max(1, parseInt(entry.count, 10) || 1)));
+      });
+    }
+
+    map.set(cleanDate, (map.get(cleanDate) || 0) + addNum);
+
+    return Array.from(map.entries())
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([date, count]) => ({ date, count }));
+  }
+
   window.onload = async () => {
     document.getElementById('book-date').valueAsDate = new Date();
     if (ghToken) document.getElementById('gh-token').value = ghToken;
     updateEditModeUI();
     updateExternalSearchLinks();
+    updateExistingBookNotice();
     await fetchFromGitHub();
   };
 
@@ -413,9 +478,9 @@
       const dateA = a.date || '';
       const dateB = b.date || '';
       if (dateA !== dateB) {
-        return dateB.localeCompare(dateA); // 읽은 날짜 최신순
+        return dateB.localeCompare(dateA);
       }
-      return (b.id || 0) - (a.id || 0); // 같은 날짜면 나중에 등록한 순
+      return (b.id || 0) - (a.id || 0);
     });
   }
 
@@ -514,7 +579,6 @@
     el.style.color = isError ? '#D93025' : '#4A90E2';
   }
 
-  // 사진에서 문자(제목 또는 ISBN) 인식 후 조회까지 연결
   async function extractFromPhoto(mode) {
     if (!currentPhotoBase64) {
       setLookupStatus('먼저 아래 사진 영역을 눌러 책 표지나 바코드 사진을 찍거나 선택해주세요.', true);
@@ -611,7 +675,6 @@
     return '';
   }
 
-  // 책 제목 또는 ISBN 통합 조회
   async function lookupBookInfo(options = {}) {
     const fromPhotoSearch = Boolean(options.fromPhotoSearch);
     const rawQuery = document.getElementById('book-query').value.trim();
@@ -633,7 +696,6 @@
     let coverUrl = '';
 
     try {
-      // 1차: Google Books API
       const gQuery = isIsbn ? `isbn:${encodeURIComponent(cleanDigits)}` : `intitle:${encodeURIComponent(rawQuery)}`;
       const gRes = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${gQuery}&maxResults=3`);
       if (gRes.ok) {
@@ -653,7 +715,6 @@
         }
       }
 
-      // 2차: Open Library API 보완 조회
       if (!title || !coverUrl || !series || !isbn) {
         if (isIsbn || isbn) {
           const targetIsbn = isbn || cleanDigits;
@@ -713,7 +774,7 @@
         }
       }
 
-      updateExternalSearchLinks();
+      onTitleInput();
 
       if (coverApplied) {
         setLookupStatus(
@@ -734,6 +795,7 @@
   async function fetchFromGitHub() {
     if (!GH_OWNER || !GH_REPO || !window.location.hostname.includes('github.io')) {
       sortBooksByReadDate();
+      updateExistingBookNotice();
       renderBooks();
       return;
     }
@@ -770,6 +832,7 @@
       console.error(e);
     } finally {
       showLoading(false);
+      updateExistingBookNotice();
       renderBooks();
     }
   }
@@ -831,6 +894,9 @@
     document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
     el.classList.add('active');
     document.getElementById('tab-' + tabName).classList.add('active');
+    if (tabName === 'add') {
+      updateExistingBookNotice();
+    }
   }
 
   function handleImageUpload(event) {
@@ -890,31 +956,71 @@
 
   async function addBook() {
     const title = document.getElementById('book-title').value.trim();
-    const date = document.getElementById('book-date').value;
+    const date = document.getElementById('book-date').value || new Date().toISOString().split('T')[0];
+    const readCount = Math.max(1, parseInt(document.getElementById('book-count').value, 10) || 1);
     if (!title) { alert('책 제목을 입력해주세요!'); return; }
 
     const btn = document.getElementById('btn-save-book');
     btn.disabled = true;
 
-    const newBook = {
-      id: Date.now(),
-      isbn: document.getElementById('book-isbn').value.trim(),
-      title: title,
-      series: document.getElementById('book-series').value.trim(),
-      ar: document.getElementById('book-ar').value.trim(),
-      lexile: document.getElementById('book-lexile').value.trim(),
-      date: date,
-      count: parseInt(document.getElementById('book-count').value) || 1,
-      reader: selectedReader,
-      memo: document.getElementById('book-memo').value.trim(),
-      photo: currentPhotoBase64
-    };
+    const isbnInput = document.getElementById('book-isbn').value.trim();
+    const seriesInput = document.getElementById('book-series').value.trim();
+    const arInput = document.getElementById('book-ar').value.trim();
+    const lexileInput = document.getElementById('book-lexile').value.trim();
+    const memoInput = document.getElementById('book-memo').value.trim();
 
-    const backup = [...appData.books];
-    appData.books.push(newBook);
+    const backup = appData.books.map(b => ({
+      ...b,
+      logs: Array.isArray(b.logs) ? b.logs.map(l => ({ ...l })) : []
+    }));
+
+    const existingIndex = appData.books.findIndex(b => normalizeTitleKey(b.title) === normalizeTitleKey(title));
+    let mergedExisting = false;
+
+    if (existingIndex > -1) {
+      mergedExisting = true;
+      const target = appData.books[existingIndex];
+      const baseLogs = Array.isArray(target.logs) && target.logs.length > 0
+        ? target.logs
+        : [{ date: target.date || date, count: Math.max(1, parseInt(target.count, 10) || 1) }];
+      const updatedLogs = appendReadingLog(baseLogs, date, readCount);
+
+      let mergedMemo = target.memo || '';
+      if (memoInput && memoInput !== mergedMemo) {
+        mergedMemo = mergedMemo ? `${mergedMemo} / ${memoInput}` : memoInput;
+      }
+
+      appData.books[existingIndex] = {
+        ...target,
+        isbn: target.isbn || isbnInput,
+        series: target.series || seriesInput,
+        ar: target.ar || arInput,
+        lexile: target.lexile || lexileInput,
+        reader: selectedReader,
+        memo: mergedMemo,
+        logs: updatedLogs
+      };
+    } else {
+      const newBook = {
+        id: Date.now(),
+        isbn: isbnInput,
+        title: title,
+        series: seriesInput,
+        ar: arInput,
+        lexile: lexileInput,
+        date: date,
+        count: readCount,
+        reader: selectedReader,
+        memo: memoInput,
+        photo: currentPhotoBase64,
+        logs: [{ date: date, count: readCount }]
+      };
+      appData.books.push(newBook);
+    }
+
     sortBooksByReadDate();
 
-    const success = await saveToGitHub(`Add book: ${title}`);
+    const success = await saveToGitHub(mergedExisting ? `Append reading log: ${title}` : `Add book: ${title}`);
     btn.disabled = false;
 
     if (success) {
@@ -928,14 +1034,20 @@
       document.getElementById('book-memo').value = '';
       setPreviewImage('');
       updateExternalSearchLinks();
+      updateExistingBookNotice();
       setLookupStatus('사진 문자로 조회 성공 시 공식 표지가 대표 이미지로 들어가며, 내 책과 다르면 아래 사진 박스를 눌러 다시 찍어주세요.');
       selectReader('both', document.querySelectorAll('.child-opt')[0]);
 
-      alert('가족 책장에 저장되었습니다!');
+      if (mergedExisting) {
+        alert(`기존에 읽었던 기록이 있는 책이라 '${date} (${readCount}회)' 회독 로그가 합쳐졌습니다!`);
+      } else {
+        alert('가족 책장에 저장되었습니다!');
+      }
       switchTab('list', document.querySelectorAll('.tab')[0]);
       renderBooks();
     } else {
       appData.books = backup;
+      updateExistingBookNotice();
     }
   }
 
@@ -976,10 +1088,12 @@
     };
 
     closeEditModal();
+    updateExistingBookNotice();
     renderBooks();
     const success = await saveToGitHub(`Edit book info: ${newTitle}`);
     if (!success) {
       appData.books[idx] = prev;
+      updateExistingBookNotice();
       renderBooks();
     }
   }
@@ -987,9 +1101,17 @@
   async function incrementCount(id) {
     const idx = appData.books.findIndex(b => b.id === id);
     if (idx > -1) {
-      appData.books[idx].count += 1;
+      const today = new Date().toISOString().split('T')[0];
+      const target = appData.books[idx];
+      const baseLogs = Array.isArray(target.logs) && target.logs.length > 0
+        ? target.logs
+        : [{ date: target.date || today, count: Math.max(1, parseInt(target.count, 10) || 1) }];
+
+      target.count += 1;
+      target.logs = appendReadingLog(baseLogs, today, 1);
+
       renderBooks();
-      await saveToGitHub(`Read +1: ${appData.books[idx].title}`);
+      await saveToGitHub(`Read +1: ${target.title}`);
     }
   }
 
@@ -997,10 +1119,12 @@
     if (!confirm('이 독서 기록을 삭제할까요? (배우자 화면에서도 삭제됩니다)')) return;
     const backup = [...appData.books];
     appData.books = appData.books.filter(b => b.id !== id);
+    updateExistingBookNotice();
     renderBooks();
     const success = await saveToGitHub('Delete book record');
     if (!success) {
       appData.books = backup;
+      updateExistingBookNotice();
       renderBooks();
     }
   }

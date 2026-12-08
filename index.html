@@ -54,14 +54,18 @@
   .child-opt { border: 1px solid var(--border); background: #FAFAFA; border-radius: 10px; padding: 10px 6px; text-align: center; font-size: 13px; font-weight: 600; color: var(--subtext); cursor: pointer; }
   .child-opt.active { border-color: var(--primary); background: var(--primary-light); color: var(--primary); }
 
-  /* 통합 조회 박스 */
+  /* 조회 및 OCR 박스 */
   .lookup-row { display: flex; gap: 8px; }
   .lookup-row input { flex: 1; }
   .btn-lookup { background: var(--secondary); color: white; border: none; border-radius: 10px; padding: 0 14px; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; }
   .btn-lookup:disabled { background: #B0C4DE; cursor: not-allowed; }
-  .btn-ocr { margin-top: 8px; background: #F1F5F9; color: #334155; border: 1px solid var(--border); border-radius: 8px; padding: 7px 11px; font-size: 12px; font-weight: 600; cursor: pointer; }
+  .ocr-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .btn-ocr { background: #F1F5F9; color: #334155; border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12px; font-weight: 600; cursor: pointer; }
   .btn-ocr:disabled { opacity: 0.6; cursor: not-allowed; }
   .lookup-status { font-size: 12px; margin-top: 6px; color: var(--subtext); min-height: 16px; line-height: 1.4; }
+  .ext-links { display: flex; gap: 8px; margin-top: 6px; font-size: 12px; }
+  .ext-links a { color: var(--secondary); text-decoration: none; font-weight: 600; }
+  .ext-links a:hover { text-decoration: underline; }
 
   /* 책 카드 리스트 */
   .book-card { background: var(--card); border-radius: 14px; padding: 14px; margin-bottom: 12px; display: flex; gap: 14px; box-shadow: 0 2px 6px rgba(0,0,0,0.04); }
@@ -73,13 +77,16 @@
   .badge { font-size: 11px; padding: 3px 7px; border-radius: 6px; background: #F1F3F5; color: #495057; font-weight: 600; }
   .badge.c1 { background: var(--primary-light); color: var(--primary); }
   .badge.c2 { background: var(--secondary-light); color: var(--secondary); }
+  .badge.pending { background: #FFF8E1; color: #B26A00; }
   .book-meta { font-size: 12px; color: var(--subtext); display: flex; justify-content: space-between; align-items: center; }
+  .card-actions { display: flex; gap: 6px; align-items: center; }
   
   /* 카운트 및 액션 버튼 */
   .count-box { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
   .btn-count { background: var(--primary); color: white; border: none; border-radius: 8px; padding: 6px 12px; font-size: 13px; font-weight: 700; cursor: pointer; }
   .btn-count:active { transform: scale(0.96); }
   .count-readonly { font-size: 13px; font-weight: 700; color: var(--primary); background: var(--primary-light); padding: 4px 10px; border-radius: 8px; }
+  .btn-edit { background: #F1F5F9; border: 1px solid var(--border); color: #334155; font-size: 11px; font-weight: 600; border-radius: 6px; cursor: pointer; padding: 3px 7px; }
   .btn-del { background: none; border: none; color: #ADB5BD; font-size: 12px; cursor: pointer; padding: 4px; }
 
   /* 입력 폼 */
@@ -171,13 +178,21 @@
   <div id="tab-add" class="section">
     <div class="form-card">
       <div class="form-group">
-        <label>🔎 책 제목 또는 ISBN 자동조회</label>
+        <label>🔎 ISBN 또는 책 제목 조회</label>
         <div class="lookup-row">
-          <input type="text" id="book-query" placeholder="책 제목(예: Little Miss Dotty) 또는 ISBN 입력">
-          <button type="button" class="btn-lookup" id="btn-lookup" onclick="lookupBookInfo()">자동조회</button>
+          <input type="text" id="book-query" placeholder="ISBN (예: 0439594162) 또는 책 제목 입력" oninput="updateExternalSearchLinks()">
+          <button type="button" class="btn-lookup" id="btn-lookup" onclick="lookupBookInfo()">정보조회</button>
         </div>
-        <button type="button" class="btn-ocr" id="btn-ocr" onclick="extractTextFromPhoto()">🔤 올린 표지 사진에서 글자 읽어 검색어 넣기</button>
-        <div class="lookup-status" id="lookup-status">ISBN이 없는 중국판·해외판은 책 제목을 넣고 [자동조회]를 눌러보세요.</div>
+        <div class="ocr-actions">
+          <button type="button" class="btn-ocr" id="btn-ocr-isbn" onclick="extractFromPhoto('isbn')">🔢 사진에서 ISBN 추출</button>
+          <button type="button" class="btn-ocr" id="btn-ocr-title" onclick="extractFromPhoto('title')">🔤 사진에서 제목 글자 읽기</button>
+        </div>
+        <div class="ext-links" id="ext-search-links">
+          <a id="link-ar" href="https://www.arbookfind.com/" target="_blank" rel="noopener">↗ AR BookFinder 열기</a>
+          <span>·</span>
+          <a id="link-lexile" href="https://hub.lexile.com/find-a-book" target="_blank" rel="noopener">↗ Lexile Hub 열기</a>
+        </div>
+        <div class="lookup-status" id="lookup-status">브라우저 보안 정책상 AR·렉사일 자동 스크래핑은 제한되므로, 비워둔 채 먼저 저장한 뒤 [지수 수정]으로 추후 입력하셔도 됩니다.</div>
       </div>
 
       <div class="form-group">
@@ -200,7 +215,7 @@
 
       <div class="form-group">
         <label>책 제목 *</label>
-        <input type="text" id="book-title" placeholder="예: Little Miss Dotty">
+        <input type="text" id="book-title" placeholder="예: The Very Hungry Caterpillar" oninput="updateExternalSearchLinks()">
       </div>
 
       <div class="form-group">
@@ -210,12 +225,12 @@
 
       <div class="row-2">
         <div class="form-group">
-          <label>AR 지수 (BL)</label>
-          <input type="number" step="0.1" id="book-ar" placeholder="예: 2.3">
+          <label>AR 지수 (추후 입력 가능)</label>
+          <input type="number" step="0.1" id="book-ar" placeholder="나중에 입력해도 됨">
         </div>
         <div class="form-group">
-          <label>렉사일 (Lexile)</label>
-          <input type="text" id="book-lexile" placeholder="예: 450L 또는 BR">
+          <label>렉사일 지수 (추후 입력 가능)</label>
+          <input type="text" id="book-lexile" placeholder="나중에 입력해도 됨">
         </div>
       </div>
 
@@ -286,6 +301,40 @@
   </div>
 </div>
 
+<!-- 지수/메모 추후 수정 모달 -->
+<div id="edit-book-modal" class="modal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h2>✏️ AR·렉사일 및 메모 수정</h2>
+      <button onclick="closeEditModal()" style="background:none;border:none;font-size:18px;cursor:pointer;">✕</button>
+    </div>
+    <input type="hidden" id="edit-book-id">
+    <div class="form-group">
+      <label>책 제목</label>
+      <input type="text" id="edit-book-title">
+    </div>
+    <div class="form-group">
+      <label>시리즈 / 전집명</label>
+      <input type="text" id="edit-book-series">
+    </div>
+    <div class="row-2">
+      <div class="form-group">
+        <label>AR 지수</label>
+        <input type="number" step="0.1" id="edit-book-ar" placeholder="예: 2.3">
+      </div>
+      <div class="form-group">
+        <label>렉사일 지수</label>
+        <input type="text" id="edit-book-lexile" placeholder="예: 450L">
+      </div>
+    </div>
+    <div class="form-group">
+      <label>메모</label>
+      <textarea id="edit-book-memo" rows="2"></textarea>
+    </div>
+    <button class="btn-submit" onclick="saveEditedBook()" style="padding:11px; font-size:14px;">수정 내용 저장</button>
+  </div>
+</div>
+
 <!-- 설정 및 가족 연동 모달 -->
 <div id="settings-modal" class="modal">
   <div class="modal-content">
@@ -341,8 +390,22 @@
     document.getElementById('book-date').valueAsDate = new Date();
     if (ghToken) document.getElementById('gh-token').value = ghToken;
     updateEditModeUI();
+    updateExternalSearchLinks();
     await fetchFromGitHub();
   };
+
+  function updateExternalSearchLinks() {
+    const q = (document.getElementById('book-query').value || document.getElementById('book-title').value || '').trim();
+    const arLink = document.getElementById('link-ar');
+    const lexLink = document.getElementById('link-lexile');
+    if (q) {
+      arLink.href = `https://www.arbookfind.com/Search?q=${encodeURIComponent(q)}`;
+      lexLink.href = `https://hub.lexile.com/find-a-book/results?term=${encodeURIComponent(q)}&sort_by%5Blabel%5D=Relevance&sort_by%5Bvalue%5D=-score`;
+    } else {
+      arLink.href = 'https://www.arbookfind.com/';
+      lexLink.href = 'https://hub.lexile.com/find-a-book';
+    }
+  }
 
   function selectReader(val, el) {
     selectedReader = val;
@@ -378,43 +441,61 @@
     el.style.color = isError ? '#D93025' : '#4A90E2';
   }
 
-  // 올린 표지 사진에서 글자 추출(OCR)하여 검색어 칸에 입력
-  async function extractTextFromPhoto() {
+  // 사진에서 ISBN 번호 추출 또는 제목 글자 추출
+  async function extractFromPhoto(mode) {
     if (!currentPhotoBase64) {
-      setLookupStatus('먼저 아래에서 책 표지 사진을 찍거나 선택해주세요.', true);
+      setLookupStatus('먼저 아래에서 책 표지나 바코드 사진을 찍거나 선택해주세요.', true);
       return;
     }
     if (typeof Tesseract === 'undefined') {
-      setLookupStatus('글자 인식 모듈을 불러오지 못했습니다. 제목을 직접 입력해주세요.', true);
+      setLookupStatus('글자 인식 모듈을 불러오지 못했습니다. 직접 입력해주세요.', true);
       return;
     }
 
-    const btn = document.getElementById('btn-ocr');
+    const btnId = mode === 'isbn' ? 'btn-ocr-isbn' : 'btn-ocr-title';
+    const btn = document.getElementById(btnId);
     btn.disabled = true;
-    setLookupStatus('표지 사진에서 글자를 읽는 중입니다... (처음엔 수 초 걸릴 수 있어요)');
+    setLookupStatus(mode === 'isbn' ? '사진에서 ISBN 숫자를 찾는 중...' : '사진에서 제목 글자를 읽는 중...');
 
     try {
-      const result = await Tesseract.recognize(currentPhotoBase64, 'eng+chi_sim');
-      const lines = (result.data.text || '')
-        .split('\n')
-        .map(s => s.replace(/[^a-zA-Z0-9\u4e00-\u9fff\s'-]/g, ' ').trim())
-        .filter(s => s.length >= 2);
+      const lang = mode === 'isbn' ? 'eng' : 'eng+chi_sim';
+      const result = await Tesseract.recognize(currentPhotoBase64, lang);
+      const rawText = result.data.text || '';
 
-      const candidate = lines.slice(0, 2).join(' ').trim();
-      if (!candidate) {
-        setLookupStatus('표지 글자를 선명하게 읽지 못했습니다. 제목을 직접 입력해주세요.', true);
+      if (mode === 'isbn') {
+        const compact = rawText.replace(/[\s-]/g, '');
+        const match13 = compact.match(/(978|979)\d{10}/);
+        const match10 = compact.match(/\d{9}[\dXx]/);
+        const foundIsbn = match13 ? match13[0] : (match10 ? match10[0] : '');
+
+        if (foundIsbn) {
+          document.getElementById('book-query').value = foundIsbn;
+          updateExternalSearchLinks();
+          setLookupStatus(`사진에서 ISBN [${foundIsbn}]을 추출했습니다! [정보조회]를 눌러보세요.`);
+        } else {
+          setLookupStatus('사진에서 ISBN 숫자를 찾지 못했습니다. 바코드 부분을 더 가까이 찍거나 제목으로 조회해보세요.', true);
+        }
       } else {
-        document.getElementById('book-query').value = candidate;
-        setLookupStatus(`인식된 글자 "${candidate}"를 넣었습니다. [자동조회]를 눌러 확인하세요!`);
+        const lines = rawText
+          .split('\n')
+          .map(s => s.replace(/[^a-zA-Z0-9\u4e00-\u9fff\s'-]/g, ' ').trim())
+          .filter(s => s.length >= 2);
+        const candidate = lines.slice(0, 2).join(' ').trim();
+        if (candidate) {
+          document.getElementById('book-query').value = candidate;
+          updateExternalSearchLinks();
+          setLookupStatus(`인식된 글자 "${candidate}"를 넣었습니다. [정보조회]를 눌러보세요!`);
+        } else {
+          setLookupStatus('표지 글자를 선명하게 읽지 못했습니다. 제목을 직접 입력해주세요.', true);
+        }
       }
     } catch (e) {
-      setLookupStatus('사진 글자 인식 중 오류가 발생했습니다. 제목을 직접 입력해주세요.', true);
+      setLookupStatus('사진 인식 중 오류가 발생했습니다. 직접 입력해주세요.', true);
     } finally {
       btn.disabled = false;
     }
   }
 
-  // 외부 이미지 URL을 압축된 Base64로 변환 (CORS 실패 시 원본 URL 폴백)
   async function loadCoverImageToBase64(url) {
     if (!url) return '';
     const secureUrl = url.replace(/^http:\/\//i, 'https://');
@@ -447,11 +528,10 @@
     }
   }
 
-  // 책 제목 또는 ISBN 통합 자동조회
   async function lookupBookInfo() {
     const rawQuery = document.getElementById('book-query').value.trim();
     if (!rawQuery) {
-      setLookupStatus('책 제목이나 ISBN을 먼저 입력해주세요.', true);
+      setLookupStatus('ISBN이나 책 제목을 먼저 입력해주세요.', true);
       return;
     }
 
@@ -460,14 +540,13 @@
 
     const btn = document.getElementById('btn-lookup');
     btn.disabled = true;
-    setLookupStatus(isIsbn ? 'ISBN으로 도서 정보를 찾는 중...' : `"${rawQuery}" 제목으로 찾는 중...`);
+    setLookupStatus(isIsbn ? 'ISBN으로 제목·표지 정보를 찾는 중...' : `"${rawQuery}" 제목으로 찾는 중...`);
 
     let title = '';
     let series = '';
     let coverUrl = '';
 
     try {
-      // 1차: Google Books API
       const gQuery = isIsbn ? `isbn:${encodeURIComponent(cleanDigits)}` : `intitle:${encodeURIComponent(rawQuery)}`;
       const gRes = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${gQuery}&maxResults=3`);
       if (gRes.ok) {
@@ -476,412 +555,4 @@
           const info = gJson.items[0].volumeInfo || {};
           title = info.title ? (info.subtitle ? `${info.title}: ${info.subtitle}` : info.title) : '';
           if (info.seriesInfo && info.seriesInfo.volumeSeries?.[0]?.seriesId) {
-            series = info.seriesInfo.volumeSeries[0].seriesId;
-          }
-          if (info.imageLinks) {
-            coverUrl = info.imageLinks.thumbnail || info.imageLinks.smallThumbnail || '';
-          }
-        }
-      }
-
-      // 2차: Open Library API 보완 조회
-      if (!title || !coverUrl || !series) {
-        if (isIsbn) {
-          const oRes = await fetch(`https://openlibrary.org/api/books?bibkeys=ISBN:${encodeURIComponent(cleanDigits)}&jscmd=data&format=json`);
-          if (oRes.ok) {
-            const oJson = await oRes.json();
-            const bookObj = oJson[`ISBN:${cleanDigits}`];
-            if (bookObj) {
-              if (!title && bookObj.title) title = bookObj.title;
-              if (!series && Array.isArray(bookObj.series) && bookObj.series.length > 0) {
-                series = typeof bookObj.series[0] === 'string' ? bookObj.series[0] : (bookObj.series[0].name || '');
-              }
-              if (!coverUrl && bookObj.cover) {
-                coverUrl = bookObj.cover.medium || bookObj.cover.small || bookObj.cover.large || '';
-              }
-            }
-          }
-        } else {
-          const oSearchRes = await fetch(`https://openlibrary.org/search.json?title=${encodeURIComponent(rawQuery)}&limit=1`);
-          if (oSearchRes.ok) {
-            const oSearchJson = await oSearchRes.json();
-            const doc = oSearchJson.docs && oSearchJson.docs[0];
-            if (doc) {
-              if (!title && doc.title) title = doc.title;
-              if (!series && Array.isArray(doc.series) && doc.series.length > 0) series = doc.series[0];
-              if (!coverUrl && doc.cover_i) {
-                coverUrl = `https://covers.openlibrary.org/b/id/${doc.cover_i}-M.jpg`;
-              }
-            }
-          }
-        }
-      }
-
-      if (!title) {
-        setLookupStatus('일치하는 도서 정보를 찾지 못했습니다. 제목과 사진을 직접 입력해주세요.', true);
-        btn.disabled = false;
-        return;
-      }
-
-      document.getElementById('book-title').value = title;
-      if (series) {
-        document.getElementById('book-series').value = series;
-      }
-
-      // 사용자가 이미 직접 올린 사진이 없을 때만 자동 표지 적용
-      if (coverUrl && !currentPhotoBase64) {
-        const imgData = await loadCoverImageToBase64(coverUrl);
-        if (imgData) {
-          currentPhotoBase64 = imgData;
-          const preview = document.getElementById('photo-preview');
-          preview.src = currentPhotoBase64;
-          preview.style.display = 'inline-block';
-          document.getElementById('photo-placeholder').style.display = 'none';
-        }
-      }
-
-      setLookupStatus(series ? '제목·시리즈·표지를 불러왔습니다! 필요시 수정해 저장하세요.' : '제목·표지를 불러왔습니다! (시리즈 정보는 비워두었어요)');
-    } catch (e) {
-      setLookupStatus('조회 중 오류가 발생했습니다. 제목을 직접 입력해주세요.', true);
-    } finally {
-      btn.disabled = false;
-    }
-  }
-
-  async function fetchFromGitHub() {
-    if (!GH_OWNER || !GH_REPO || !window.location.hostname.includes('github.io')) {
-      renderBooks();
-      return;
-    }
-
-    showLoading(true, '⏳ 최신 독서 기록 불러오는 중...');
-    try {
-      const url = `https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/contents/${DATA_FILE}?t=${Date.now()}`;
-      const headers = { 'Accept': 'application/vnd.github.v3+json' };
-      if (ghToken) headers['Authorization'] = `token ${ghToken}`;
-
-      const res = await fetch(url, { headers });
-      if (res.ok) {
-        const json = await res.json();
-        fileSha = json.sha;
-        const decoded = decodeURIComponent(escape(atob(json.content)));
-        const parsed = JSON.parse(decoded);
-        appData = {
-          dob1: parsed.dob1 || parsed.dob || '',
-          dob2: parsed.dob2 || '',
-          books: Array.isArray(parsed.books) ? parsed.books : []
-        };
-        if (appData.dob1) document.getElementById('child1-dob').value = appData.dob1;
-        if (appData.dob2) document.getElementById('child2-dob').value = appData.dob2;
-      } else if (res.status === 404) {
-        appData = {
-          dob1: document.getElementById('child1-dob').value || '',
-          dob2: document.getElementById('child2-dob').value || '',
-          books: []
-        };
-        fileSha = null;
-      }
-    } catch (e) {
-      console.error(e);
-    } finally {
-      showLoading(false);
-      renderBooks();
-    }
-  }
-
-  async function saveToGitHub(commitMsg = 'Update reading log') {
-    if (!ghToken) {
-      alert('가족 연동 설정에서 깃허브 토큰을 먼저 입력해주세요!');
-      return false;
-    }
-
-    showLoading(true, '☁️ 엄마·아빠 공유 책장에 저장하는 중...');
-    try {
-      const checkUrl = `https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/contents/${DATA_FILE}?t=${Date.now()}`;
-      const checkRes = await fetch(checkUrl, {
-        headers: { 'Authorization': `token ${ghToken}`, 'Accept': 'application/vnd.github.v3+json' }
-      });
-      if (checkRes.ok) {
-        const checkJson = await checkRes.json();
-        fileSha = checkJson.sha;
-      }
-
-      const contentStr = JSON.stringify(appData, null, 2);
-      const encodedContent = btoa(unescape(encodeURIComponent(contentStr)));
-
-      const body = { message: commitMsg, content: encodedContent };
-      if (fileSha) body.sha = fileSha;
-
-      const putUrl = `https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/contents/${DATA_FILE}`;
-      const putRes = await fetch(putUrl, {
-        method: 'PUT',
-        headers: {
-          'Authorization': `token ${ghToken}`,
-          'Accept': 'application/vnd.github.v3+json',
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(body)
-      });
-
-      if (putRes.ok) {
-        const resJson = await putRes.json();
-        fileSha = resJson.content.sha;
-        return true;
-      } else {
-        const err = await putRes.json();
-        alert('저장에 실패했습니다. 토큰 권한(repo)을 확인해주세요.\n' + (err.message || ''));
-        return false;
-      }
-    } catch (e) {
-      alert('네트워크 오류가 발생했습니다. 다시 시도해주세요.');
-      return false;
-    } finally {
-      showLoading(false);
-    }
-  }
-
-  function switchTab(tabName, el) {
-    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
-    el.classList.add('active');
-    document.getElementById('tab-' + tabName).classList.add('active');
-  }
-
-  function handleImageUpload(event) {
-    const file = event.target.files[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = function(e) {
-      const img = new Image();
-      img.onload = function() {
-        const canvas = document.createElement('canvas');
-        const MAX_WIDTH = 280;
-        const scale = MAX_WIDTH / img.width;
-        canvas.width = MAX_WIDTH;
-        canvas.height = img.height * scale;
-
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        currentPhotoBase64 = canvas.toDataURL('image/jpeg', 0.65);
-        
-        const preview = document.getElementById('photo-preview');
-        preview.src = currentPhotoBase64;
-        preview.style.display = 'inline-block';
-        document.getElementById('photo-placeholder').style.display = 'none';
-        setLookupStatus('직접 선택한 표지 사진이 적용되었습니다.');
-      };
-      img.src = e.target.result;
-    };
-    reader.readAsDataURL(file);
-  }
-
-  function calcAge(dobStr, readDateStr) {
-    if (!dobStr || !readDateStr) return '';
-    const dob = new Date(dobStr);
-    const read = new Date(readDateStr);
-    if (read < dob) return '';
-
-    let months = (read.getFullYear() - dob.getFullYear()) * 12 + (read.getMonth() - dob.getMonth());
-    if (read.getDate() < dob.getDate()) months--;
-
-    const years = Math.floor(months / 12);
-    const remMonths = months % 12;
-    if (years === 0) return `${remMonths}개월`;
-    return `만 ${years}세 ${remMonths}개월`;
-  }
-
-  function getAgeBadgesHtml(reader, readDateStr) {
-    const target = reader || 'both';
-    const age1 = calcAge(appData.dob1, readDateStr);
-    const age2 = calcAge(appData.dob2, readDateStr);
-    let html = '';
-
-    if (target === 'both' || target === 'child1') {
-      html += `<span class="badge c1">첫째${age1 ? ` ${age1}` : ''}</span>`;
-    }
-    if (target === 'both' || target === 'child2') {
-      html += `<span class="badge c2">둘째${age2 ? ` ${age2}` : ''}</span>`;
-    }
-    return html;
-  }
-
-  async function addBook() {
-    const title = document.getElementById('book-title').value.trim();
-    const date = document.getElementById('book-date').value;
-    if (!title) { alert('책 제목을 입력해주세요!'); return; }
-
-    const btn = document.getElementById('btn-save-book');
-    btn.disabled = true;
-
-    const newBook = {
-      id: Date.now(),
-      query: document.getElementById('book-query').value.trim(),
-      title: title,
-      series: document.getElementById('book-series').value.trim(),
-      ar: document.getElementById('book-ar').value.trim(),
-      lexile: document.getElementById('book-lexile').value.trim(),
-      date: date,
-      count: parseInt(document.getElementById('book-count').value) || 1,
-      reader: selectedReader,
-      memo: document.getElementById('book-memo').value.trim(),
-      photo: currentPhotoBase64
-    };
-
-    appData.books.unshift(newBook);
-    const success = await saveToGitHub(`Add book: ${title}`);
-    btn.disabled = false;
-
-    if (success) {
-      document.getElementById('book-query').value = '';
-      document.getElementById('book-title').value = '';
-      document.getElementById('book-series').value = '';
-      document.getElementById('book-ar').value = '';
-      document.getElementById('book-lexile').value = '';
-      document.getElementById('book-count').value = '1';
-      document.getElementById('book-memo').value = '';
-      currentPhotoBase64 = '';
-      document.getElementById('photo-preview').style.display = 'none';
-      document.getElementById('photo-placeholder').style.display = 'block';
-      setLookupStatus('ISBN이 없는 중국판·해외판은 책 제목을 넣고 [자동조회]를 눌러보세요.');
-      selectReader('both', document.querySelectorAll('.child-opt')[0]);
-
-      alert('가족 책장에 저장되었습니다!');
-      switchTab('list', document.querySelectorAll('.tab')[0]);
-      renderBooks();
-    } else {
-      appData.books.shift();
-    }
-  }
-
-  async function incrementCount(id) {
-    const idx = appData.books.findIndex(b => b.id === id);
-    if (idx > -1) {
-      appData.books[idx].count += 1;
-      renderBooks();
-      await saveToGitHub(`Read +1: ${appData.books[idx].title}`);
-    }
-  }
-
-  async function deleteBook(id) {
-    if (!confirm('이 독서 기록을 삭제할까요? (배우자 화면에서도 삭제됩니다)')) return;
-    const backup = [...appData.books];
-    appData.books = appData.books.filter(b => b.id !== id);
-    renderBooks();
-    const success = await saveToGitHub('Delete book record');
-    if (!success) {
-      appData.books = backup;
-      renderBooks();
-    }
-  }
-
-  function renderBooks() {
-    const container = document.getElementById('book-list-container');
-    const keyword = document.getElementById('search-input').value.toLowerCase();
-    const childFilter = document.getElementById('child-filter').value;
-    const arFilter = document.getElementById('ar-filter').value;
-    const isEditor = Boolean(ghToken && ghToken.trim().length > 10);
-
-    let totalReads = 0;
-    let arSum = 0;
-    let arCount = 0;
-
-    appData.books.forEach(b => {
-      totalReads += b.count;
-      if (b.ar && !isNaN(parseFloat(b.ar))) {
-        arSum += parseFloat(b.ar);
-        arCount++;
-      }
-    });
-
-    document.getElementById('stat-total-books').innerText = appData.books.length;
-    document.getElementById('stat-total-reads').innerText = totalReads;
-    document.getElementById('stat-avg-ar').innerText = arCount > 0 ? (arSum / arCount).toFixed(1) : '-';
-
-    const filtered = appData.books.filter(b => {
-      const matchText = b.title.toLowerCase().includes(keyword) || (b.series && b.series.toLowerCase().includes(keyword));
-      if (!matchText) return false;
-
-      const r = b.reader || 'both';
-      if (childFilter === 'both' && r !== 'both') return false;
-      if (childFilter === 'child1' && r !== 'child1' && r !== 'both') return false;
-      if (childFilter === 'child2' && r !== 'child2' && r !== 'both') return false;
-
-      if (arFilter === 'all') return true;
-      const arVal = parseFloat(b.ar);
-      if (isNaN(arVal)) return false;
-      if (arFilter === '0-1') return arVal < 1.0;
-      if (arFilter === '1-2') return arVal >= 1.0 && arVal < 2.0;
-      if (arFilter === '2-3') return arVal >= 2.0 && arVal < 3.0;
-      if (arFilter === '3+') return arVal >= 3.0;
-      return true;
-    });
-
-    if (filtered.length === 0) {
-      container.innerHTML = `<div style="text-align:center; padding:40px 0; color:#999;">등록된 책이 없습니다.<br>${isEditor ? '상단 <b>[+ 책 기록하기]</b>에서 첫 책을 올려보세요!' : '우측 상단 <b>[⚙️ 가족연동]</b>에서 토큰을 입력하면 기록할 수 있습니다.'}</div>`;
-      return;
-    }
-
-    container.innerHTML = filtered.map(b => {
-      const ageBadges = getAgeBadgesHtml(b.reader, b.date);
-      return `
-        <div class="book-card">
-          ${b.photo ? `<img src="${b.photo}" class="book-cover">` : `<div class="book-cover">표지<br>없음</div>`}
-          <div class="book-info">
-            ${b.series ? `<div class="book-series">${b.series}</div>` : ''}
-            <h3 class="book-title">${b.title}</h3>
-            <div class="badges">
-              ${ageBadges}
-              ${b.ar ? `<span class="badge">AR ${b.ar}</span>` : ''}
-              ${b.lexile ? `<span class="badge">Lexile ${b.lexile}</span>` : ''}
-            </div>
-            <div class="book-meta">
-              <span>기록일: ${b.date}</span>
-              ${isEditor ? `<button class="btn-del" onclick="deleteBook(${b.id})">삭제</button>` : ''}
-            </div>
-            ${b.memo ? `<div style="font-size:12px; color:#555; margin-top:6px; background:#F8F9FA; padding:6px 8px; border-radius:6px;">💬 ${b.memo}</div>` : ''}
-            <div class="count-box">
-              ${isEditor 
-                ? `<button class="btn-count" onclick="incrementCount(${b.id})">📖 읽음 +1 (누적 ${b.count}회)</button>`
-                : `<span class="count-readonly">📖 누적 ${b.count}회 읽음</span>`
-              }
-            </div>
-          </div>
-        </div>
-      `;
-    }).join('');
-  }
-
-  function openModal() { document.getElementById('settings-modal').classList.add('active'); }
-  function closeModal() { document.getElementById('settings-modal').classList.remove('active'); }
-  
-  async function saveSettings() {
-    ghToken = document.getElementById('gh-token').value.trim();
-    const dob1Val = document.getElementById('child1-dob').value;
-    const dob2Val = document.getElementById('child2-dob').value;
-    
-    localStorage.setItem('gh_family_token', ghToken);
-    updateEditModeUI();
-    closeModal();
-
-    await fetchFromGitHub();
-    let needSave = false;
-    if (dob1Val && appData.dob1 !== dob1Val) { appData.dob1 = dob1Val; needSave = true; }
-    if (dob2Val && appData.dob2 !== dob2Val) { appData.dob2 = dob2Val; needSave = true; }
-    if (needSave && ghToken) await saveToGitHub('Update children DOB');
-
-    renderBooks();
-    alert('설정이 적용되었습니다!');
-  }
-
-  function exportData() {
-    const blob = new Blob([JSON.stringify(appData, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `우리집_영어독서기록_${new Date().toISOString().split('T')[0]}.json`;
-    a.click();
-  }
-</script>
-</body>
-</html>
+            series = info.seriesInfo.volumeSeries[0].

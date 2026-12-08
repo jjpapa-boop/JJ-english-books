@@ -192,7 +192,7 @@
           <span>|</span>
           <a id="link-lexile" href="https://hub.lexile.com/find-a-book" target="_blank" rel="noopener">↗ 렉사일 지수 바로검색</a>
           <span>|</span>
-          <a id="link-wendy" href="https://www.wendybook.com/" target="_blank" rel="noopener">↗ 웬디북 검색</a>
+          <a id="link-wendy" href="https://www.wendybook.com/" target="_blank" rel="noopener">↗ 웬디북 열기</a>
         </div>
         <div class="lookup-status" id="lookup-status">사진 문자로 조회 성공 시 공식 표지가 대표 이미지로 들어가며, 내 책과 다르면 아래 사진 박스를 눌러 다시 찍어주세요.</div>
       </div>
@@ -217,18 +217,23 @@
 
       <div class="form-group">
         <label>책 제목 *</label>
-        <input type="text" id="book-title" placeholder="예: The Very Hungry Caterpillar" oninput="updateExternalSearchLinks()">
+        <input type="text" id="book-title" placeholder="예: I Am Not a Chair!" oninput="updateExternalSearchLinks()">
       </div>
 
       <div class="row-2">
         <div class="form-group">
           <label>ISBN (조회 시 자동 입력)</label>
-          <input type="text" id="book-isbn" placeholder="예: 0439594162" oninput="updateExternalSearchLinks()">
+          <input type="text" id="book-isbn" placeholder="예: 9780062360168" oninput="updateExternalSearchLinks()">
         </div>
         <div class="form-group">
-          <label>시리즈 / 전집명 (선택)</label>
-          <input type="text" id="book-series" placeholder="자동으로 찾아지면 입력">
+          <label>웬디북 도서번호/URL (선택)</label>
+          <input type="text" id="book-wendy-id" placeholder="예: 167620" oninput="updateExternalSearchLinks()">
         </div>
+      </div>
+
+      <div class="form-group">
+        <label>시리즈 / 전집명 (선택)</label>
+        <input type="text" id="book-series" placeholder="자동으로 찾아지면 입력">
       </div>
 
       <div class="row-2">
@@ -327,9 +332,13 @@
         <input type="text" id="edit-book-isbn">
       </div>
       <div class="form-group">
-        <label>시리즈 / 전집명</label>
-        <input type="text" id="edit-book-series">
+        <label>웬디북 도서번호</label>
+        <input type="text" id="edit-book-wendy-id" placeholder="예: 167620">
       </div>
+    </div>
+    <div class="form-group">
+      <label>시리즈 / 전집명</label>
+      <input type="text" id="edit-book-series">
     </div>
     <div class="row-2">
       <div class="form-group">
@@ -408,30 +417,45 @@
     await fetchFromGitHub();
   };
 
+  function parseWendyBookId(rawValue) {
+    if (!rawValue) return '';
+    const trimmed = String(rawValue).trim();
+    const match = trimmed.match(/wendybook\.com\/book\/detail\/(\d+)/i);
+    if (match) return match[1];
+    const digitsOnly = trimmed.replace(/[^0-9]/g, '');
+    return digitsOnly;
+  }
+
   function updateExternalSearchLinks() {
     const isbnVal = document.getElementById('book-isbn').value.trim();
     const queryVal = document.getElementById('book-query').value.trim();
     const titleVal = document.getElementById('book-title').value.trim();
+    const wendyId = parseWendyBookId(document.getElementById('book-wendy-id').value);
     const term = isbnVal || queryVal || titleVal;
 
     const arLink = document.getElementById('link-ar');
     const lexLink = document.getElementById('link-lexile');
     const wendyLink = document.getElementById('link-wendy');
+
     if (term) {
       const encoded = encodeURIComponent(term);
       arLink.href = `https://www.arbookfind.com/Search?q=${encoded}`;
       arLink.innerText = `↗ AR 검색 (${term.slice(0, 14)})`;
       lexLink.href = `https://hub.lexile.com/find-a-book/results?term=${encoded}&sort_by%5Blabel%5D=Relevance&sort_by%5Bvalue%5D=-score`;
       lexLink.innerText = `↗ 렉사일 검색 (${term.slice(0, 14)})`;
-      wendyLink.href = `https://www.wendybook.com/search?q=${encoded}`;
-      wendyLink.innerText = `↗ 웬디북 검색 (${term.slice(0, 14)})`;
     } else {
       arLink.href = 'https://www.arbookfind.com/';
       arLink.innerText = '↗ AR 지수 바로검색';
       lexLink.href = 'https://hub.lexile.com/find-a-book';
       lexLink.innerText = '↗ 렉사일 지수 바로검색';
+    }
+
+    if (wendyId) {
+      wendyLink.href = `https://www.wendybook.com/book/detail/${wendyId}`;
+      wendyLink.innerText = `↗ 웬디북 상세 (#${wendyId})`;
+    } else {
       wendyLink.href = 'https://www.wendybook.com/';
-      wendyLink.innerText = '↗ 웬디북 검색';
+      wendyLink.innerText = '↗ 웬디북 열기';
     }
   }
 
@@ -866,6 +890,7 @@
     const newBook = {
       id: Date.now(),
       isbn: document.getElementById('book-isbn').value.trim(),
+      wendybookId: parseWendyBookId(document.getElementById('book-wendy-id').value),
       title: title,
       series: document.getElementById('book-series').value.trim(),
       ar: document.getElementById('book-ar').value.trim(),
@@ -884,6 +909,7 @@
     if (success) {
       document.getElementById('book-query').value = '';
       document.getElementById('book-isbn').value = '';
+      document.getElementById('book-wendy-id').value = '';
       document.getElementById('book-title').value = '';
       document.getElementById('book-series').value = '';
       document.getElementById('book-ar').value = '';
@@ -909,6 +935,7 @@
     document.getElementById('edit-book-id').value = book.id;
     document.getElementById('edit-book-title').value = book.title || '';
     document.getElementById('edit-book-isbn').value = book.isbn || '';
+    document.getElementById('edit-book-wendy-id').value = book.wendybookId || '';
     document.getElementById('edit-book-series').value = book.series || '';
     document.getElementById('edit-book-ar').value = book.ar || '';
     document.getElementById('edit-book-lexile').value = book.lexile || '';
@@ -933,6 +960,7 @@
       ...prev,
       title: newTitle,
       isbn: document.getElementById('edit-book-isbn').value.trim(),
+      wendybookId: parseWendyBookId(document.getElementById('edit-book-wendy-id').value),
       series: document.getElementById('edit-book-series').value.trim(),
       ar: document.getElementById('edit-book-ar').value.trim(),
       lexile: document.getElementById('edit-book-lexile').value.trim(),
@@ -996,7 +1024,8 @@
       const matchText =
         b.title.toLowerCase().includes(keyword) ||
         (b.series && b.series.toLowerCase().includes(keyword)) ||
-        (b.isbn && b.isbn.toLowerCase().includes(keyword));
+        (b.isbn && b.isbn.toLowerCase().includes(keyword)) ||
+        (b.wendybookId && b.wendybookId.toLowerCase().includes(keyword));
       if (!matchText) return false;
 
       const r = b.reader || 'both';
@@ -1022,6 +1051,9 @@
     container.innerHTML = filtered.map(b => {
       const ageBadges = getAgeBadgesHtml(b.reader, b.date);
       const hasIndex = Boolean(b.ar || b.lexile);
+      const wendyBadge = b.wendybookId
+        ? `<a class="badge" href="https://www.wendybook.com/book/detail/${b.wendybookId}" target="_blank" rel="noopener" style="text-decoration:none; color:#4A90E2;">↗ 웬디북 #${b.wendybookId}</a>`
+        : '';
       return `
         <div class="book-card">
           ${b.photo ? `<img src="${b.photo}" class="book-cover">` : `<div class="book-cover">표지<br>없음</div>`}
@@ -1033,6 +1065,7 @@
               ${b.ar ? `<span class="badge">AR ${b.ar}</span>` : ''}
               ${b.lexile ? `<span class="badge">Lexile ${b.lexile}</span>` : ''}
               ${!hasIndex ? `<span class="badge pending">지수 미입력</span>` : ''}
+              ${wendyBadge}
             </div>
             <div class="book-meta">
               <span>기록일: ${b.date}${b.isbn ? ` · ISBN ${b.isbn}` : ''}</span>

@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>엄마표 영어 독서 기록장</title>
+<style>
+  :root {
+    --primary: #FF8A3D;
+    --primary-light: #FFF3EB;
+    --secondary: #4A90E2;
+    --bg: #F7F8FA;
+    --card: #FFFFFF;
+    --text: #222222;
+    --subtext: #666666;
+    --border: #E5E8EB;
+  }
+  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+  body { margin: 0; padding: 0; background: var(--bg); color: var(--text); padding-bottom: 80px; }
+  
+  /* 헤더 */
+  header { background: var(--card); padding: 16px 20px; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 100; display: flex; justify-content: space-between; align-items: center; }
+  header h1 { margin: 0; font-size: 18px; font-weight: 700; color: var(--primary); }
+  .settings-btn { background: none; border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; font-size: 13px; color: var(--subtext); cursor: pointer; }
+
+  /* 탭 네비게이션 */
+  .tabs { display: flex; background: var(--card); border-bottom: 1px solid var(--border); }
+  .tab { flex: 1; text-align: center; padding: 12px 0; font-size: 14px; font-weight: 600; color: var(--subtext); cursor: pointer; border-bottom: 2px solid transparent; }
+  .tab.active { color: var(--primary); border-bottom: 2px solid var(--primary); }
+
+  /* 컨테이너 */
+  .container { max-width: 600px; margin: 0 auto; padding: 16px; }
+  .section { display: none; }
+  .section.active { display: block; }
+
+  /* 요약 대시보드 */
+  .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+  .stat-card { background: var(--card); padding: 14px 10px; border-radius: 12px; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,0.04); }
+  .stat-num { font-size: 20px; font-weight: 800; color: var(--primary); }
+  .stat-label { font-size: 12px; color: var(--subtext); margin-top: 4px; }
+
+  /* 필터 & 검색 */
+  .filter-bar { display: flex; gap: 8px; margin-bottom: 14px; overflow-x: auto; padding-bottom: 4px; }
+  .filter-bar input, .filter-bar select { padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; background: var(--card); }
+  .filter-bar input { flex: 1; min-width: 140px; }
+
+  /* 책 카드 리스트 */
+  .book-card { background: var(--card); border-radius: 14px; padding: 14px; margin-bottom: 12px; display: flex; gap: 14px; box-shadow: 0 2px 6px rgba(0,0,0,0.04); position: relative; }
+  .book-cover { width: 72px; height: 96px; border-radius: 8px; object-fit: cover; background: #EEE; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #999; text-align: center; }
+  .book-info { flex: 1; min-width: 0; }
+  .book-series { font-size: 11px; color: var(--secondary); font-weight: 600; margin-bottom: 2px; }
+  .book-title { font-size: 16px; font-weight: 700; margin: 0 0 6px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .badges { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+  .badge { font-size: 11px; padding: 3px 7px; border-radius: 6px; background: #F1F3F5; color: #495057; font-weight: 600; }
+  .badge.age { background: var(--primary-light); color: var(--primary); }
+  .book-meta { font-size: 12px; color: var(--subtext); display: flex; justify-content: space-between; align-items: center; }
+  
+  /* 카운트 및 액션 버튼 */
+  .count-box { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+  .btn-count { background: var(--primary); color: white; border: none; border-radius: 8px; padding: 6px 12px; font-size: 13px; font-weight: 700; cursor: pointer; }
+  .btn-count:active { transform: scale(0.96); }
+  .btn-del { background: none; border: none; color: #ADB5BD; font-size: 12px; cursor: pointer; padding: 4px; }
+
+  /* 입력 폼 */
+  .form-card { background: var(--card); border-radius: 14px; padding: 18px; box-shadow: 0 2px 6px rgba(0,0,0,0.04); }
+  .form-group { margin-bottom: 14px; }
+  .form-group label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: var(--text); }
+  .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; font-size: 14px; }
+  .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .photo-upload-box { border: 2px dashed var(--border); border-radius: 12px; padding: 16px; text-align: center; cursor: pointer; background: #FAFAFA; }
+  .photo-preview { max-width: 120px; max-height: 150px; border-radius: 8px; margin-top: 10px; display: none; }
+  .btn-submit { width: 100%; background: var(--primary); color: white; border: none; border-radius: 12px; padding: 14px; font-size: 16px; font-weight: 700; cursor: pointer; margin-top: 6px; }
+
+  /* 추천 리스트 */
+  .rec-card { background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 12px; border-left: 4px solid var(--primary); }
+  .rec-stage { font-size: 12px; font-weight: 700; color: var(--primary); margin-bottom: 4px; }
+  .rec-title { font-size: 16px; font-weight: 700; margin: 0 0 6px 0; }
+  .rec-desc { font-size: 13px; color: var(--subtext); line-height: 1.5; margin: 0 0 8px 0; }
+  .rec-books { font-size: 13px; background: #F8F9FA; padding: 10px; border-radius: 8px; line-height: 1.6; }
+
+  /* 모달 (설정 및 백업) */
+  .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 200; align-items: center; justify-content: center; padding: 16px; }
+  .modal.active { display: flex; }
+  .modal-content { background: var(--card); border-radius: 16px; padding: 20px; width: 100%; max-width: 420px; }
+  .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+  .modal-header h2 { margin: 0; font-size: 17px; }
+  .btn-outline { width: 100%; padding: 11px; border: 1px solid var(--border); background: white; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer; margin-bottom: 8px; }
+  .btn-outline.primary { border-color: var(--primary); color: var(--primary); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>📚 엄마표 영어 독서노트</h1>
+  <button class="settings-btn" onclick="openModal()">⚙️ 설정/백업</button>
+</header>
+
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('list', this)">내 책장</div>
+  <div class="tab" onclick="switchTab('add', this)">+ 책 기록하기</div>
+  <div class="tab" onclick="switchTab('recommend', this)">시기별 추천</div>
+</div>
+
+<div class="container">
+  <!-- 1. 내 책장 탭 -->
+  <div id="tab-list" class="section active">
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-num" id="stat-total-books">0</div>
+        <div class="stat-label">등록된 책(권)</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" id="stat-total-reads">0</div>
+        <div class="stat-label">누적 읽은 횟수</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" id="stat-avg-ar">-</div>
+        <div class="stat-label">평균 AR 지수</div>
+      </div>
+    </div>
+
+    <div class="filter-bar">
+      <input type="text" id="search-input" placeholder="책 제목, 시리즈 검색..." oninput="renderBooks()">
+      <select id="ar-filter" onchange="renderBooks()">
+        <option value="all">전체 AR 지수</option>
+        <option value="0-1">AR 0점대 (입문)</option>
+        <option value="1-2">AR 1점대 (초기)</option>
+        <option value="2-3">AR 2점대 (리더스)</option>
+        <option value="3+">AR 3.0 이상 (챕터북)</option>
+      </select>
+    </div>
+
+    <div id="book-list-container"></div>
+  </div>
+
+  <!-- 2. 책 기록하기 탭 -->
+  <div id="tab-add" class="section">
+    <div class="form-card">
+      <div class="form-group">
+        <label>📸 책 표지 사진 (촬영 또는 앨범 선택)</label>
+        <div class="photo-upload-box" onclick="document.getElementById('book-photo').click()">
+          <span id="photo-placeholder">여기를 눌러 사진 찍기 / 불러오기<br><small style="color:#999">(용량 자동 최적화 저장)</small></span>
+          <img id="photo-preview" class="photo-preview">
+        </div>
+        <input type="file" id="book-photo" accept="image/*" style="display:none" onchange="handleImageUpload(event)">
+      </div>
+
+      <div class="form-group">
+        <label>책 제목 *</label>
+        <input type="text" id="book-title" placeholder="예: Little Miss Sunshine">
+      </div>
+
+      <div class="form-group">
+        <label>시리즈 / 전집명</label>
+        <input type="text" id="book-series" placeholder="예: Little Miss, ORT, 노부영">
+      </div>
+
+      <div class="row-2">
+        <div class="form-group">
+          <label>AR 지수 (BL)</label>
+          <input type="number" step="0.1" id="book-ar" placeholder="예: 2.3">
+        </div>
+        <div class="form-group">
+          <label>렉사일 (Lexile)</label>
+          <input type="text" id="book-lexile" placeholder="예: 450L 또는 BR">
+        </div>
+      </div>
+
+      <div class="row-2">
+        <div class="form-group">
+          <label>읽은 날짜 *</label>
+          <input type="date" id="book-date">
+        </div>
+        <div class="form-group">
+          <label>읽은 횟수</label>
+          <input type="number" id="book-count" value="1" min="1">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>아이 반응 / 메모</label>
+        <textarea id="book-memo" rows="2" placeholder="아이가 좋아한 포인트, 대박책 여부 등"></textarea>
+      </div>
+
+      <button class="btn-submit" onclick="addBook()">독서 기록 저장하기</button>
+    </div>
+  </div>
+
+  <!-- 3. 시기별 추천 도서 탭 -->
+  <div id="tab-recommend" class="section">
+    <div class="rec-card">
+      <div class="rec-stage">STAGE 1 · 영어 노출 입문 (AR 0.1 ~ 0.9 / BR)</div>
+      <h3 class="rec-title">음원·노래와 함께 즐기는 그림책</h3>
+      <p class="rec-desc">글밥이 적고 반복되는 운율(Rhyme)이 있어 귀를 뚫어주고 영어에 흥미를 붙이는 시기입니다.</p>
+      <div class="rec-books">
+        • <b>노부영 베스트:</b> Brown Bear, Dear Zoo, We're Going on a Bear Hunt<br>
+        • <b>보드북/픽처북:</b> Maisy 시리즈, Spot 시리즈, Karen Katz 플랩북<br>
+        • <b>리더스 입문:</b> ORT 1~2단계, Biscuit(비스킷) 팡세
+      </div>
+    </div>
+
+    <div class="rec-card">
+      <div class="rec-stage">STAGE 2 · 문장 확장기 (AR 1.0 ~ 1.9 / 100L~300L)</div>
+      <h3 class="rec-title">짧은 스토리와 유머가 있는 리더스</h3>
+      <p class="rec-desc">문장 길이가 조금씩 길어지며 캐릭터의 성격과 줄거리를 이해하기 시작합니다.</p>
+      <div class="rec-books">
+        • <b>유머/캐릭터:</b> Elephant & Piggie(코끼리와 꿀꿀이), Fly Guy(플라이 가이)<br>
+        • <b>리더스북:</b> ORT 3~5단계, I Can Read (Pete the Cat, Danny and the Dinosaur)<br>
+        • <b>픽처북:</b> Peppa Pig(페파피그), Clifford
+      </div>
+    </div>
+
+    <div class="rec-card">
+      <div class="rec-stage">STAGE 3 · 초기 챕터북 도약기 (AR 2.0 ~ 2.9 / 300L~500L)</div>
+      <h3 class="rec-title">글밥 늘리기 & 풍부한 어휘 습득</h3>
+      <p class="rec-desc">그림 비중이 줄고 텍스트로 상상을 확장하는 단계로, 방금 당근하신 시리즈가 딱 이 구간입니다!</p>
+      <div class="rec-books">
+        • <b>캐릭터 전집:</b> <b>Little Miss & Mr. Men 시리즈 (AR 2점대 중후반)</b><br>
+        • <b>얼리 챕터북:</b> Mercy Watson, Nate the Great, Henry and Mudge<br>
+        • <b>리더스 심화:</b> ORT 6~9단계, Arthur(아서) 어드벤처
+      </div>
+    </div>
+
+    <div class="rec-card">
+      <div class="rec-stage">STAGE 4 · 본격 챕터북 진입 (AR 3.0 이상 / 500L+)</div>
+      <h3 class="rec-title">스토리 몰입과 다독의 시기</h3>
+      <p class="rec-desc">시리즈물 하나에 빠지면 앉은 자리에서 몇 권씩 읽어 내려가는 시너지가 납니다.</p>
+      <div class="rec-books">
+        • <b>입문 챕터북:</b> Magic Tree House(마법의 시간여행), Junie B. Jones<br>
+        • <b>인기 시리즈:</b> A to Z Mysteries, Dragon Masters, Roald Dahl(로알드 달) 얇은 책
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 설정 및 백업 모달 -->
+<div id="settings-modal" class="modal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h2>⚙️ 설정 및 평생 백업</h2>
+      <button onclick="closeModal()" style="background:none;border:none;font-size:18px;cursor:pointer;">✕</button>
+    </div>
+    
+    <div class="form-group">
+      <label>👶 아이 생년월일 (읽은 시점 나이 자동계산)</label>
+      <input type="date" id="child-dob" onchange="saveDob()">
+      <small style="color:#666; display:block; margin-top:4px;">둘째도 함께 기록한다면 첫째 기준 또는 대표 기준일을 넣어주세요.</small>
+    </div>
+
+    <hr style="border:0; border-top:1px solid #EEE; margin:16px 0;">
+
+    <div class="form-group">
+      <label>💾 데이터 평생 보관 (백업/복원)</label>
+      <button class="btn-outline primary" onclick="exportData()">📥 내 독서기록 파일로 내려받기 (JSON)</button>
+      <button class="btn-outline" onclick="document.getElementById('import-file').click()">📤 백업 파일 불러오기 (복원)</button>
+      <input type="file" id="import-file" accept=".json" style="display:none" onchange="importData(event)">
+      <small style="color:#666; display:block; margin-top:4px;">* 브라우저 캐시를 지워도 이 파일만 있으면 언제든 100% 복원됩니다. 가끔 깃허브나 클라우드에 올려두세요!</small>
+    </div>
+  </div>
+</div>
+
+<script>
+  let books = JSON.parse(localStorage.getItem('eng_books_v1') || '[]');
+  let childDob = localStorage.getItem('eng_child_dob') || '';
+  let currentPhotoBase64 = '';
+
+  // 초기화
+  window.onload = () => {
+    document.getElementById('book-date').valueAsDate = new Date();
+    if (childDob) document.getElementById('child-dob').value = childDob;
+    renderBooks();
+  };
+
+  // 탭 전환
+  function switchTab(tabName, el) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    el.classList.add('active');
+    document.getElementById('tab-' + tabName).classList.add('active');
+  }
+
+  // 이미지 리사이징 및 압축 (용량 최적화: 가로 320px 기준 JPEG 변환)
+  function handleImageUpload(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      const img = new Image();
+      img.onload = function() {
+        const canvas = document.createElement('canvas');
+        const MAX_WIDTH = 320;
+        const scale = MAX_WIDTH / img.width;
+        canvas.width = MAX_WIDTH;
+        canvas.height = img.height * scale;
+
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        
+        // 품질 0.7로 압축 (장당 약 20~30KB 수준으로 수백 권 저장 가능)
+        currentPhotoBase64 = canvas.toDataURL('image/jpeg', 0.7);
+        
+        const preview = document.getElementById('photo-preview');
+        preview.src = currentPhotoBase64;
+        preview.style.display = 'inline-block';
+        document.getElementById('photo-placeholder').style.display = 'none';
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  // 읽은 날짜 기준 아이 나이 계산
+  function calculateAgeAtRead(readDateStr) {
+    if (!childDob || !readDateStr) return '';
+    const dob = new Date(childDob);
+    const read = new Date(readDateStr);
+    if (read < dob) return '';
+
+    let months = (read.getFullYear() - dob.getFullYear()) * 12 + (read.getMonth() - dob.getMonth());
+    if (read.getDate() < dob.getDate()) months--;
+
+    const years = Math.floor(months / 12);
+    const remMonths = months % 12;
+    if (years === 0) return `${remMonths}개월`;
+    return `만 ${years}세 ${remMonths}개월`;
+  }
+
+  // 책 추가
+  function addBook() {
+    const title = document.getElementById('book-title').value.trim();
+    const date = document.getElementById('book-date').value;
+    if (!title) { alert('책 제목을 입력해주세요!'); return; }
+
+    const newBook = {
+      id: Date.now(),
+      title: title,
+      series: document.getElementById('book-series').value.trim(),
+      ar: document.getElementById('book-ar').value.trim(),
+      lexile: document.getElementById('book-lexile').value.trim(),
+      date: date,
+      count: parseInt(document.getElementById('book-count').value) || 1,
+      memo: document.getElementById('book-memo').value.trim(),
+      photo: currentPhotoBase64
+    };
+
+    books.unshift(newBook);
+    saveBooks();
+
+    // 폼 초기화
+    document.getElementById('book-title').value = '';
+    document.getElementById('book-series').value = '';
+    document.getElementById('book-ar').value = '';
+    document.getElementById('book-lexile').value = '';
+    document.getElementById('book-count').value = '1';
+    document.getElementById('book-memo').value = '';
+    currentPhotoBase64 = '';
+    document.getElementById('photo-preview').style.display = 'none';
+    document.getElementById('photo-placeholder').style.display = 'block';
+
+    alert('독서 기록이 저장되었습니다!');
+    switchTab('list', document.querySelectorAll('.tab')[0]);
+    renderBooks();
+  }
+
+  // 읽은 횟수 +1
+  function incrementCount(id) {
+    const idx = books.findIndex(b => b.id === id);
+    if (idx > -1) {
+      books[idx].count += 1;
+      books[idx].lastRead = new Date().toISOString().split('T')[0];
+      saveBooks();
+      renderBooks();
+    }
+  }
+
+  // 책 삭제
+  function deleteBook(id) {
+    if (confirm('이 독서 기록을 삭제할까요?')) {
+      books = books.filter(b => b.id !== id);
+      saveBooks();
+      renderBooks();
+    }
+  }
+
+  function saveBooks() {
+    try {
+      localStorage.setItem('eng_books_v1', JSON.stringify(books));
+    } catch (e) {
+      alert('저장 공간이 가득 찼습니다! [설정/백업]에서 JSON 파일로 백업 후 오래된 사진 기록을 정리해주세요.');
+    }
+  }
+
+  // 화면 렌더링
+  function renderBooks() {
+    const container = document.getElementById('book-list-container');
+    const keyword = document.getElementById('search-input').value.toLowerCase();
+    const arFilter = document.getElementById('ar-filter').value;
+
+    let totalReads = 0;
+    let arSum = 0;
+    let arCount = 0;
+
+    books.forEach(b => {
+      totalReads += b.count;
+      if (b.ar && !isNaN(parseFloat(b.ar))) {
+        arSum += parseFloat(b.ar);
+        arCount++;
+      }
+    });
+
+    document.getElementById('stat-total-books').innerText = books.length;
+    document.getElementById('stat-total-reads').innerText = totalReads;
+    document.getElementById('stat-avg-ar').innerText = arCount > 0 ? (arSum / arCount).toFixed(1) : '-';
+
+    const filtered = books.filter(b => {
+      const matchText = b.title.toLowerCase().includes(keyword) || (b.series && b.series.toLowerCase().includes(keyword));
+      if (!matchText) return false;
+
+      if (arFilter === 'all') return true;
+      const arVal = parseFloat(b.ar);
+      if (isNaN(arVal)) return false;
+      if (arFilter === '0-1') return arVal < 1.0;
+      if (arFilter === '1-2') return arVal >= 1.0 && arVal < 2.0;
+      if (arFilter === '2-3') return arVal >= 2.0 && arVal < 3.0;
+      if (arFilter === '3+') return arVal >= 3.0;
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      container.innerHTML = '<div style="text-align:center; padding:40px 0; color:#999;">기록된 책이 없습니다.<br>상단 <b>[+ 책 기록하기]</b>에서 첫 책을 등록해보세요!</div>';
+      return;
+    }
+
+    container.innerHTML = filtered.map(b => {
+      const ageBadge = calculateAgeAtRead(b.date);
+      return `
+        <div class="book-card">
+          ${b.photo ? `<img src="${b.photo}" class="book-cover">` : `<div class="book-cover">표지<br>없음</div>`}
+          <div class="book-info">
+            ${b.series ? `<div class="book-series">${b.series}</div>` : ''}
+            <h3 class="book-title">${b.title}</h3>
+            <div class="badges">
+              ${ageBadge ? `<span class="badge age">${ageBadge} 때 읽음</span>` : ''}
+              ${b.ar ? `<span class="badge">AR ${b.ar}</span>` : ''}
+              ${b.lexile ? `<span class="badge">Lexile ${b.lexile}</span>` : ''}
+            </div>
+            <div class="book-meta">
+              <span>기록일: ${b.date}</span>
+              <button class="btn-del" onclick="deleteBook(${b.id})">삭제</button>
+            </div>
+            ${b.memo ? `<div style="font-size:12px; color:#555; margin-top:6px; background:#F8F9FA; padding:6px 8px; border-radius:6px;">💬 ${b.memo}</div>` : ''}
+            <div class="count-box">
+              <button class="btn-count" onclick="incrementCount(${b.id})">📖 읽음 +1 (누적 ${b.count}회)</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // 모달 및 백업 관리
+  function openModal() { document.getElementById('settings-modal').classList.add('active'); }
+  function closeModal() { document.getElementById('settings-modal').classList.remove('active'); }
+  
+  function saveDob() {
+    childDob = document.getElementById('child-dob').value;
+    localStorage.setItem('eng_child_dob', childDob);
+    renderBooks();
+  }
+
+  function exportData() {
+    const data = { dob: childDob, books: books, exportedAt: new Date().toISOString() };
+    const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `엄마표영어_독서기록_${new Date().toISOString().split('T')[0]}.json`;
+    a.click();
+  }
+
+  function importData(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      try {
+        const data = JSON.parse(e.target.result);
+        if (data.books) {
+          books = data.books;
+          saveBooks();
+        }
+        if (data.dob) {
+          childDob = data.dob;
+          localStorage.setItem('eng_child_dob', childDob);
+          document.getElementById('child-dob').value = childDob;
+        }
+        renderBooks();
+        closeModal();
+        alert('데이터 복원이 완료되었습니다!');
+      } catch (err) {
+        alert('올바른 백업 파일이 아닙니다.');
+      }
+    };
+    reader.readAsDataURL ? reader.readAsText(file) : null;
+  }
+</script>
+</body>
+</html>

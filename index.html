@@ -408,6 +408,23 @@
     await fetchFromGitHub();
   };
 
+  function sortBooksByReadDate() {
+    appData.books.sort((a, b) => {
+      const dateA = a.date || '';
+      const dateB = b.date || '';
+      if (dateA !== dateB) {
+        return dateB.localeCompare(dateA); // 읽은 날짜 최신순
+      }
+      return (b.id || 0) - (a.id || 0); // 같은 날짜면 나중에 등록한 순
+    });
+  }
+
+  function buildWendyBookSearchUrl(term) {
+    const clean = (term || '').trim();
+    if (!clean) return 'https://www.wendybook.com/';
+    return `https://www.wendybook.com/search/result?term=${encodeURIComponent(clean)}`;
+  }
+
   function updateExternalSearchLinks() {
     const isbnVal = document.getElementById('book-isbn').value.trim();
     const queryVal = document.getElementById('book-query').value.trim();
@@ -440,7 +457,7 @@
     }
 
     if (wendyTitle) {
-      wendyLink.href = `https://www.wendybook.com/search?q=${encodeURIComponent(wendyTitle)}`;
+      wendyLink.href = buildWendyBookSearchUrl(wendyTitle);
       wendyLink.innerText = `↗ 웬디북 제목검색 (${wendyTitle.slice(0, 14)})`;
     } else {
       wendyLink.href = 'https://www.wendybook.com/';
@@ -716,6 +733,7 @@
 
   async function fetchFromGitHub() {
     if (!GH_OWNER || !GH_REPO || !window.location.hostname.includes('github.io')) {
+      sortBooksByReadDate();
       renderBooks();
       return;
     }
@@ -737,6 +755,7 @@
           dob2: parsed.dob2 || '',
           books: Array.isArray(parsed.books) ? parsed.books : []
         };
+        sortBooksByReadDate();
         if (appData.dob1) document.getElementById('child1-dob').value = appData.dob1;
         if (appData.dob2) document.getElementById('child2-dob').value = appData.dob2;
       } else if (res.status === 404) {
@@ -772,6 +791,7 @@
         fileSha = checkJson.sha;
       }
 
+      sortBooksByReadDate();
       const contentStr = JSON.stringify(appData, null, 2);
       const encodedContent = btoa(unescape(encodeURIComponent(contentStr)));
 
@@ -890,7 +910,10 @@
       photo: currentPhotoBase64
     };
 
-    appData.books.unshift(newBook);
+    const backup = [...appData.books];
+    appData.books.push(newBook);
+    sortBooksByReadDate();
+
     const success = await saveToGitHub(`Add book: ${title}`);
     btn.disabled = false;
 
@@ -912,7 +935,7 @@
       switchTab('list', document.querySelectorAll('.tab')[0]);
       renderBooks();
     } else {
-      appData.books.shift();
+      appData.books = backup;
     }
   }
 
@@ -983,6 +1006,7 @@
   }
 
   function renderBooks() {
+    sortBooksByReadDate();
     const container = document.getElementById('book-list-container');
     const keyword = document.getElementById('search-input').value.toLowerCase();
     const childFilter = document.getElementById('child-filter').value;

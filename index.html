@@ -675,6 +675,17 @@
     return '';
   }
 
+  function pickPreferredIsbnFromArray(isbnList) {
+    if (!Array.isArray(isbnList) || isbnList.length === 0) return '';
+    const cleaned = isbnList.map(x => String(x).replace(/[^0-9Xx]/g, '')).filter(Boolean);
+    const isbn13 = cleaned.find(x => x.length === 13 && (x.startsWith('978') || x.startsWith('979')));
+    if (isbn13) return isbn13;
+    const any13 = cleaned.find(x => x.length === 13);
+    if (any13) return any13;
+    const isbn10 = cleaned.find(x => x.length === 10);
+    return isbn10 || '';
+  }
+
   async function lookupBookInfo(options = {}) {
     const fromPhotoSearch = Boolean(options.fromPhotoSearch);
     const rawQuery = document.getElementById('book-query').value.trim();
@@ -697,20 +708,25 @@
 
     try {
       const gQuery = isIsbn ? `isbn:${encodeURIComponent(cleanDigits)}` : `intitle:${encodeURIComponent(rawQuery)}`;
-      const gRes = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${gQuery}&maxResults=3`);
+      const gRes = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${gQuery}&maxResults=5`);
       if (gRes.ok) {
         const gJson = await gRes.json();
-        if (gJson.items && gJson.items.length > 0) {
-          const info = gJson.items[0].volumeInfo || {};
-          title = info.title ? (info.subtitle ? `${info.title}: ${info.subtitle}` : info.title) : '';
-          if (!isbn) {
-            isbn = extractIsbnFromIdentifiers(info.industryIdentifiers);
-          }
-          if (info.seriesInfo && info.seriesInfo.volumeSeries?.[0]?.seriesId) {
-            series = info.seriesInfo.volumeSeries[0].seriesId;
-          }
-          if (info.imageLinks) {
-            coverUrl = info.imageLinks.thumbnail || info.imageLinks.smallThumbnail || '';
+        if (Array.isArray(gJson.items) && gJson.items.length > 0) {
+          for (const item of gJson.items) {
+            const info = item.volumeInfo || {};
+            if (!title && info.title) {
+              title = info.subtitle ? `${info.title}: ${info.subtitle}` : info.title;
+            }
+            if (!isbn) {
+              isbn = extractIsbnFromIdentifiers(info.industryIdentifiers);
+            }
+            if (!series && info.seriesInfo && info.seriesInfo.volumeSeries?.[0]?.seriesId) {
+              series = info.seriesInfo.volumeSeries[0].seriesId;
+            }
+            if (!coverUrl && info.imageLinks) {
+              coverUrl = info.imageLinks.thumbnail || info.imageLinks.smallThumbnail || '';
+            }
+            if (title && isbn && coverUrl) break;
           }
         }
       }
@@ -733,19 +749,23 @@
             }
           }
         } else {
-          const oSearchRes = await fetch(`https://openlibrary.org/search.json?title=${encodeURIComponent(rawQuery)}&limit=1`);
+          const searchTitleTerm = title || rawQuery;
+          const oSearchRes = await fetch(`https://openlibrary.org/search.json?title=${encodeURIComponent(searchTitleTerm)}&limit=5`);
           if (oSearchRes.ok) {
             const oSearchJson = await oSearchRes.json();
-            const doc = oSearchJson.docs && oSearchJson.docs[0];
-            if (doc) {
+            const docs = Array.isArray(oSearchJson.docs) ? oSearchJson.docs : [];
+            for (const doc of docs) {
               if (!title && doc.title) title = doc.title;
               if (!isbn && Array.isArray(doc.isbn) && doc.isbn.length > 0) {
-                isbn = String(doc.isbn[0]).replace(/[^0-9Xx]/g, '');
+                isbn = pickPreferredIsbnFromArray(doc.isbn);
               }
-              if (!series && Array.isArray(doc.series) && doc.series.length > 0) series = doc.series[0];
+              if (!series && Array.isArray(doc.series) && doc.series.length > 0) {
+                series = doc.series[0];
+              }
               if (!coverUrl && doc.cover_i) {
                 coverUrl = `https://covers.openlibrary.org/b/id/${doc.cover_i}-M.jpg`;
               }
+              if (title && isbn && coverUrl) break;
             }
           }
         }

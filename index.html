@@ -47,12 +47,15 @@
   /* 필터 & 검색 */
   .filter-bar { display: flex; gap: 8px; margin-bottom: 14px; overflow-x: auto; padding-bottom: 4px; }
   .filter-bar input, .filter-bar select { padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; background: var(--card); }
-  .filter-bar input { flex: 1; min-width: 120px; }
+  .filter-bar input { flex: 1; min-width: 110px; }
 
-  /* 아이 선택 세그먼트 버튼 */
+  /* 아이·언어 선택 세그먼트 버튼 */
   .child-selector { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .child-opt { border: 1px solid var(--border); background: #FAFAFA; border-radius: 10px; padding: 10px 6px; text-align: center; font-size: 13px; font-weight: 600; color: var(--subtext); cursor: pointer; }
   .child-opt.active { border-color: var(--primary); background: var(--primary-light); color: var(--primary); }
+  .lang-selector { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .lang-opt { border: 1px solid var(--border); background: #FAFAFA; border-radius: 10px; padding: 9px 8px; text-align: center; font-size: 13px; font-weight: 600; color: var(--subtext); cursor: pointer; }
+  .lang-opt.active { border-color: var(--secondary); background: var(--secondary-light); color: var(--secondary); }
 
   /* 조회 및 OCR 박스 */
   .lookup-row { display: flex; gap: 8px; }
@@ -78,6 +81,8 @@
   .badge { font-size: 11px; padding: 3px 7px; border-radius: 6px; background: #F1F3F5; color: #495057; font-weight: 600; }
   .badge.c1 { background: var(--primary-light); color: var(--primary); }
   .badge.c2 { background: var(--secondary-light); color: var(--secondary); }
+  .badge.ko { background: #E6F4EA; color: #137333; }
+  .badge.en { background: #EEF2FF; color: #3730A3; }
   .badge.pending { background: #FFF8E1; color: #B26A00; }
   .book-meta { font-size: 12px; color: var(--subtext); display: flex; justify-content: space-between; align-items: center; }
   .card-actions { display: flex; gap: 6px; align-items: center; }
@@ -157,6 +162,11 @@
 
     <div class="filter-bar">
       <input type="text" id="search-input" placeholder="제목, 시리즈 검색..." oninput="renderBooks()">
+      <select id="lang-filter" onchange="renderBooks()">
+        <option value="all">전체 언어</option>
+        <option value="en">영어 책</option>
+        <option value="ko">한글 책</option>
+      </select>
       <select id="child-filter" onchange="renderBooks()">
         <option value="all">전체 아이</option>
         <option value="both">둘 다(함께)</option>
@@ -178,6 +188,14 @@
   <!-- 2. 책 기록하기 탭 (가족 전용) -->
   <div id="tab-add" class="section">
     <div class="form-card">
+      <div class="form-group">
+        <label>🌐 책 언어 구분 *</label>
+        <div class="lang-selector">
+          <div class="lang-opt active" data-lang="en" onclick="selectLang('en', this)">🔤 영어 책</div>
+          <div class="lang-opt" data-lang="ko" onclick="selectLang('ko', this)">🇰🇷 한글 책</div>
+        </div>
+      </div>
+
       <div class="form-group">
         <label>🔎 사진 검색 / 제목·ISBN 자동조회</label>
         <div class="lookup-row">
@@ -218,7 +236,7 @@
 
       <div class="form-group">
         <label>책 제목 *</label>
-        <input type="text" id="book-title" placeholder="예: I Am Not a Chair!" oninput="onTitleInput()">
+        <input type="text" id="book-title" placeholder="예: I Am Not a Chair! 또는 내가 엄마를 골랐어" oninput="onTitleInput()">
         <div class="existing-notice" id="existing-book-notice"></div>
       </div>
 
@@ -315,7 +333,7 @@
 <div id="edit-book-modal" class="modal">
   <div class="modal-content">
     <div class="modal-header">
-      <h2>✏️ AR·렉사일 및 메모 수정</h2>
+      <h2>✏️ 책 정보·지수 및 메모 수정</h2>
       <button onclick="closeEditModal()" style="background:none;border:none;font-size:18px;cursor:pointer;">✕</button>
     </div>
     <input type="hidden" id="edit-book-id">
@@ -325,13 +343,20 @@
     </div>
     <div class="row-2">
       <div class="form-group">
-        <label>ISBN</label>
-        <input type="text" id="edit-book-isbn">
+        <label>언어 구분</label>
+        <select id="edit-book-lang">
+          <option value="en">영어 책</option>
+          <option value="ko">한글 책</option>
+        </select>
       </div>
       <div class="form-group">
         <label>시리즈 / 전집명</label>
         <input type="text" id="edit-book-series">
       </div>
+    </div>
+    <div class="form-group">
+      <label>ISBN</label>
+      <input type="text" id="edit-book-isbn">
     </div>
     <div class="row-2">
       <div class="form-group">
@@ -401,6 +426,18 @@
   let ghToken = localStorage.getItem('gh_family_token') || '';
   let currentPhotoBase64 = '';
   let selectedReader = 'both';
+  let selectedLang = 'en';
+
+  function getBookLang(book) {
+    if (book && (book.lang === 'ko' || book.lang === 'en')) {
+      return book.lang;
+    }
+    const title = (book && book.title) || '';
+    const hasHangul = /[\uac00-\ud7a3]/.test(title);
+    const hasLatin = /[a-zA-Z]/.test(title);
+    if (hasHangul && !hasLatin) return 'ko';
+    return 'en';
+  }
 
   // 띄어쓰기·대소문자·앞뒤 기호를 무시한 제목 정규화 키
   function normalizeTitleKey(title) {
@@ -417,6 +454,13 @@
   }
 
   function onTitleInput() {
+    const titleVal = document.getElementById('book-title').value;
+    if (/[\uac00-\ud7a3]/.test(titleVal) && !/[a-zA-Z]/.test(titleVal)) {
+      const koOpt = document.querySelector('.lang-opt[data-lang="ko"]');
+      if (koOpt && selectedLang !== 'ko') {
+        selectLang('ko', koOpt);
+      }
+    }
     updateExternalSearchLinks();
     updateExistingBookNotice();
   }
@@ -545,6 +589,12 @@
     }
   }
 
+  function selectLang(langVal, el) {
+    selectedLang = langVal === 'ko' ? 'ko' : 'en';
+    document.querySelectorAll('.lang-opt').forEach(opt => opt.classList.remove('active'));
+    if (el) el.classList.add('active');
+  }
+
   function selectReader(val, el) {
     selectedReader = val;
     document.querySelectorAll('.child-opt').forEach(opt => opt.classList.remove('active'));
@@ -595,7 +645,7 @@
     setLookupStatus(mode === 'isbn' ? '사진에서 ISBN 숫자를 찾는 중...' : '사진 문자를 읽고 책 정보를 찾는 중...');
 
     try {
-      const lang = mode === 'isbn' ? 'eng' : 'eng+chi_sim';
+      const lang = mode === 'isbn' ? 'eng' : 'eng+kor+chi_sim';
       const result = await Tesseract.recognize(currentPhotoBase64, lang);
       const rawText = result.data.text || '';
 
@@ -616,10 +666,14 @@
       } else {
         const lines = rawText
           .split('\n')
-          .map(s => s.replace(/[^a-zA-Z0-9\u4e00-\u9fff\s'-]/g, ' ').trim())
+          .map(s => s.replace(/[^a-zA-Z0-9\uac00-\ud7a3\u4e00-\u9fff\s'-]/g, ' ').trim())
           .filter(s => s.length >= 2);
         const candidate = lines.slice(0, 2).join(' ').trim();
         if (candidate) {
+          if (/[\uac00-\ud7a3]/.test(candidate) && !/[a-zA-Z]/.test(candidate)) {
+            const koOpt = document.querySelector('.lang-opt[data-lang="ko"]');
+            if (koOpt) selectLang('ko', koOpt);
+          }
           document.getElementById('book-query').value = candidate;
           updateExternalSearchLinks();
           await lookupBookInfo({ fromPhotoSearch: true });
@@ -695,7 +749,7 @@
     }
 
     const cleanDigits = rawQuery.replace(/[^0-9Xx]/g, '');
-    const isIsbn = (cleanDigits.length === 10 || cleanDigits.length === 13) && !/[a-zA-Z\u4e00-\u9fff]/.test(rawQuery.replace(cleanDigits, ''));
+    const isIsbn = (cleanDigits.length === 10 || cleanDigits.length === 13) && !/[a-zA-Z\uac00-\ud7a3\u4e00-\u9fff]/.test(rawQuery.replace(cleanDigits, ''));
 
     const btn = document.getElementById('btn-lookup');
     btn.disabled = true;
@@ -803,7 +857,7 @@
             : '공식 표지와 정보를 불러왔습니다! 내 책과 다르면 사진 박스를 눌러 다시 찍어주세요.'
         );
       } else {
-        setLookupStatus('제목·ISBN 정보를 불러왔습니다! 공식 표지가 없어 기존 사진이나 직접 찍은 사진을 사용합니다.');
+        setLookupStatus('제목 정보를 불러왔습니다! 표지 사진은 직접 촬영하거나 선택해 주세요.');
       }
     } catch (e) {
       setLookupStatus('조회 중 오류가 발생했습니다. 제목과 사진을 직접 입력해주세요.', true);
@@ -1012,6 +1066,7 @@
 
       appData.books[existingIndex] = {
         ...target,
+        lang: target.lang || selectedLang,
         isbn: target.isbn || isbnInput,
         series: target.series || seriesInput,
         ar: target.ar || arInput,
@@ -1023,6 +1078,7 @@
     } else {
       const newBook = {
         id: Date.now(),
+        lang: selectedLang,
         isbn: isbnInput,
         title: title,
         series: seriesInput,
@@ -1057,6 +1113,7 @@
       updateExistingBookNotice();
       setLookupStatus('사진 문자로 조회 성공 시 공식 표지가 대표 이미지로 들어가며, 내 책과 다르면 아래 사진 박스를 눌러 다시 찍어주세요.');
       selectReader('both', document.querySelectorAll('.child-opt')[0]);
+      selectLang('en', document.querySelector('.lang-opt[data-lang="en"]'));
 
       if (mergedExisting) {
         alert(`기존에 읽었던 기록이 있는 책이라 '${date} (${readCount}회)' 회독 로그가 합쳐졌습니다!`);
@@ -1076,6 +1133,7 @@
     if (!book) return;
     document.getElementById('edit-book-id').value = book.id;
     document.getElementById('edit-book-title').value = book.title || '';
+    document.getElementById('edit-book-lang').value = getBookLang(book);
     document.getElementById('edit-book-isbn').value = book.isbn || '';
     document.getElementById('edit-book-series').value = book.series || '';
     document.getElementById('edit-book-ar').value = book.ar || '';
@@ -1100,6 +1158,7 @@
     appData.books[idx] = {
       ...prev,
       title: newTitle,
+      lang: document.getElementById('edit-book-lang').value === 'ko' ? 'ko' : 'en',
       isbn: document.getElementById('edit-book-isbn').value.trim(),
       series: document.getElementById('edit-book-series').value.trim(),
       ar: document.getElementById('edit-book-ar').value.trim(),
@@ -1153,6 +1212,7 @@
     sortBooksByReadDate();
     const container = document.getElementById('book-list-container');
     const keyword = document.getElementById('search-input').value.toLowerCase();
+    const langFilter = document.getElementById('lang-filter').value;
     const childFilter = document.getElementById('child-filter').value;
     const arFilter = document.getElementById('ar-filter').value;
     const isEditor = Boolean(ghToken && ghToken.trim().length > 10);
@@ -1163,7 +1223,8 @@
 
     appData.books.forEach(b => {
       totalReads += b.count;
-      if (b.ar && !isNaN(parseFloat(b.ar))) {
+      const bookLang = getBookLang(b);
+      if (bookLang === 'en' && b.ar && !isNaN(parseFloat(b.ar))) {
         arSum += parseFloat(b.ar);
         arCount++;
       }
@@ -1174,6 +1235,9 @@
     document.getElementById('stat-avg-ar').innerText = arCount > 0 ? (arSum / arCount).toFixed(1) : '-';
 
     const filtered = appData.books.filter(b => {
+      const bookLang = getBookLang(b);
+      if (langFilter !== 'all' && bookLang !== langFilter) return false;
+
       const matchText =
         b.title.toLowerCase().includes(keyword) ||
         (b.series && b.series.toLowerCase().includes(keyword)) ||
@@ -1186,6 +1250,7 @@
       if (childFilter === 'child2' && r !== 'child2' && r !== 'both') return false;
 
       if (arFilter === 'all') return true;
+      if (bookLang !== 'en') return false;
       const arVal = parseFloat(b.ar);
       if (isNaN(arVal)) return false;
       if (arFilter === '0-1') return arVal < 1.0;
@@ -1201,6 +1266,7 @@
     }
 
     container.innerHTML = filtered.map(b => {
+      const bookLang = getBookLang(b);
       const ageBadges = getAgeBadgesHtml(b.reader, b.date);
       const hasIndex = Boolean(b.ar || b.lexile);
       return `
@@ -1210,16 +1276,17 @@
             ${b.series ? `<div class="book-series">${b.series}</div>` : ''}
             <h3 class="book-title">${b.title}</h3>
             <div class="badges">
+              <span class="badge ${bookLang}">${bookLang === 'ko' ? '한글책' : '영어책'}</span>
               ${ageBadges}
               ${b.ar ? `<span class="badge">AR ${b.ar}</span>` : ''}
               ${b.lexile ? `<span class="badge">Lexile ${b.lexile}</span>` : ''}
-              ${!hasIndex ? `<span class="badge pending">지수 미입력</span>` : ''}
+              ${!hasIndex && bookLang === 'en' ? `<span class="badge pending">지수 미입력</span>` : ''}
             </div>
             <div class="book-meta">
               <span>기록일: ${b.date}${b.isbn ? ` · ISBN ${b.isbn}` : ''}</span>
               ${isEditor ? `
                 <div class="card-actions">
-                  <button class="btn-edit" onclick="openEditModal(${b.id})">지수 수정</button>
+                  <button class="btn-edit" onclick="openEditModal(${b.id})">정보·지수 수정</button>
                   <button class="btn-del" onclick="deleteBook(${b.id})">삭제</button>
                 </div>
               ` : ''}

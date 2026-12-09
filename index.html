@@ -88,10 +88,11 @@
   .card-actions { display: flex; gap: 6px; align-items: center; }
   
   /* 카운트 및 액션 버튼 */
-  .count-box { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  .count-box { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
   .btn-count { background: var(--primary); color: white; border: none; border-radius: 8px; padding: 6px 12px; font-size: 13px; font-weight: 700; cursor: pointer; }
   .btn-count:active { transform: scale(0.96); }
   .count-readonly { font-size: 13px; font-weight: 700; color: var(--primary); background: var(--primary-light); padding: 4px 10px; border-radius: 8px; }
+  .total-read-chip { font-size: 12px; font-weight: 600; color: #555; background: #F1F3F5; padding: 4px 8px; border-radius: 7px; }
   .btn-edit { background: #F1F5F9; border: 1px solid var(--border); color: #334155; font-size: 11px; font-weight: 600; border-radius: 6px; cursor: pointer; padding: 3px 7px; }
   .btn-del { background: none; border: none; color: #ADB5BD; font-size: 12px; cursor: pointer; padding: 4px; }
 
@@ -148,7 +149,7 @@
     <div class="stats-grid">
       <div class="stat-card">
         <div class="stat-num" id="stat-total-books">0</div>
-        <div class="stat-label">등록된 책(권)</div>
+        <div class="stat-label">읽은 책 종류(권)</div>
       </div>
       <div class="stat-card">
         <div class="stat-num" id="stat-total-reads">0</div>
@@ -447,10 +448,84 @@
       .replace(/^[^a-z0-9\u3131-\u318e\uac00-\ud7a3\u4e00-\u9fff]+|[^a-z0-9\u3131-\u318e\uac00-\ud7a3\u4e00-\u9fff]+$/g, '');
   }
 
-  function findExistingBookByTitle(title) {
+  function findExistingBooksByTitle(title) {
     const targetKey = normalizeTitleKey(title);
-    if (!targetKey) return null;
-    return appData.books.find(b => normalizeTitleKey(b.title) === targetKey) || null;
+    if (!targetKey) return [];
+    return appData.books.filter(b => normalizeTitleKey(b.title) === targetKey);
+  }
+
+  // 같은 책(정규화 제목 동일)의 날짜별 기록을 통합해 통계용 logs와 책 전체 누적 회독수 동기화
+  // 또한 이전 버전에서 logs에만 합쳐지고 날짜 카드가 없던 기록이 있으면 자동으로 날짜 카드 복원
+  function syncNormalizedBookLogs() {
+    const groups = new Map();
+
+    appData.books.forEach(b => {
+      const key = normalizeTitleKey(b.title) || `__id_${b.id}`;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(b);
+    });
+
+    let recoveredMissingCards = false;
+
+    groups.forEach(items => {
+      const dateCountFromCards = new Map();
+      items.forEach(item => {
+        const d = item.date || new Date().toISOString().split('T')[0];
+        const c = Math.max(1, parseInt(item.count, 10) || 1);
+        dateCountFromCards.set(d, (dateCountFromCards.get(d) || 0) + c);
+      });
+
+      const dateCountFromLogs = new Map();
+      items.forEach(item => {
+        if (Array.isArray(item.logs)) {
+          item.logs.forEach(entry => {
+            if (!entry || !entry.date) return;
+            const c = Math.max(1, parseInt(entry.count, 10) || 1);
+            dateCountFromLogs.set(entry.date, Math.max(dateCountFromLogs.get(entry.date) || 0, c));
+          });
+        }
+      });
+
+      const template = items.find(x => x.photo) || items[0];
+      dateCountFromLogs.forEach((logCnt, logDate) => {
+        const cardCnt = dateCountFromCards.get(logDate) || 0;
+        if (logCnt > cardCnt) {
+          const diff = logCnt - cardCnt;
+          const newEntry = {
+            id: Date.now() + Math.floor(Math.random() * 10000),
+            lang: getBookLang(template),
+            isbn: template.isbn || '',
+            title: template.title,
+            series: template.series || '',
+            ar: template.ar || '',
+            lexile: template.lexile || '',
+            date: logDate,
+            count: diff,
+            reader: template.reader || 'both',
+            memo: '',
+            photo: template.photo || '',
+            logs: []
+          };
+          appData.books.push(newEntry);
+          items.push(newEntry);
+          dateCountFromCards.set(logDate, logCnt);
+          recoveredMissingCards = true;
+        }
+      });
+
+      const mergedLogs = Array.from(dateCountFromCards.entries())
+        .sort((a, b) => a[0].localeCompare(b[0]))
+        .map(([date, count]) => ({ date, count }));
+
+      const totalReadsForBook = mergedLogs.reduce((sum, x) => sum + x.count, 0);
+
+      items.forEach(item => {
+        item.logs = mergedLogs.map(x => ({ ...x }));
+        item.totalBookReads = totalReadsForBook;
+      });
+    });
+
+    return recoveredMissingCards;
   }
 
   function onTitleInput() {
@@ -468,44 +543,19 @@
   function updateExistingBookNotice() {
     const noticeEl = document.getElementById('existing-book-notice');
     const titleVal = document.getElementById('book-title').value.trim();
-    const matched = findExistingBookByTitle(titleVal);
+    const matches = findExistingBooksByTitle(titleVal);
 
-    if (!matched) {
+    if (matches.length === 0) {
       noticeEl.style.display = 'none';
       noticeEl.innerText = '';
       return;
     }
 
-    const logTotal = Array.isArray(matched.logs) && matched.logs.length > 0
-      ? matched.logs.reduce((sum, item) => sum + (Number(item.count) || 0), 0)
-      : (Number(matched.count) || 1);
-    const lastLogDate = Array.isArray(matched.logs) && matched.logs.length > 0
-      ? [...matched.logs].map(x => x.date).filter(Boolean).sort().pop()
-      : matched.date;
+    const totalReads = matches.reduce((sum, item) => sum + (Math.max(1, parseInt(item.count, 10) || 1)), 0);
+    const lastDate = matches.map(x => x.date).filter(Boolean).sort().pop();
 
-    noticeEl.innerText = `기존에 읽었던 기록이 있는 책입니다 ("${matched.title}" · 로그 누적 ${logTotal}회${lastLogDate ? ` · 최근 ${lastLogDate}` : ''}). 저장 시 내부 회독 로그가 함께 누적됩니다.`;
+    noticeEl.innerText = `기존에 읽었던 책입니다 ("${matches[0].title}" · 현재까지 총 ${totalReads}회${lastDate ? ` · 최근 ${lastDate}` : ''}). 저장 시 새 날짜 기록으로 책장에 올라가며, 내부 통계 로그에도 함께 누적됩니다.`;
     noticeEl.style.display = 'block';
-  }
-
-  // 날짜별 회독 로그({ date, count })를 날짜 오름차순으로 정렬·병합
-  function appendReadingLog(existingLogs, readDate, readCount) {
-    const cleanDate = readDate || new Date().toISOString().split('T')[0];
-    const addNum = Math.max(1, parseInt(readCount, 10) || 1);
-    const map = new Map();
-
-    if (Array.isArray(existingLogs)) {
-      existingLogs.forEach(entry => {
-        if (!entry || !entry.date) return;
-        const prev = map.get(entry.date) || 0;
-        map.set(entry.date, prev + (Math.max(1, parseInt(entry.count, 10) || 1)));
-      });
-    }
-
-    map.set(cleanDate, (map.get(cleanDate) || 0) + addNum);
-
-    return Array.from(map.entries())
-      .sort((a, b) => a[0].localeCompare(b[0]))
-      .map(([date, count]) => ({ date, count }));
   }
 
   window.onload = async () => {
@@ -868,6 +918,7 @@
 
   async function fetchFromGitHub() {
     if (!GH_OWNER || !GH_REPO || !window.location.hostname.includes('github.io')) {
+      syncNormalizedBookLogs();
       sortBooksByReadDate();
       updateExistingBookNotice();
       renderBooks();
@@ -891,9 +942,13 @@
           dob2: parsed.dob2 || '',
           books: Array.isArray(parsed.books) ? parsed.books : []
         };
+        const recovered = syncNormalizedBookLogs();
         sortBooksByReadDate();
         if (appData.dob1) document.getElementById('child1-dob').value = appData.dob1;
         if (appData.dob2) document.getElementById('child2-dob').value = appData.dob2;
+        if (recovered && ghToken) {
+          await saveToGitHub('Restore daily reading entry from logs');
+        }
       } else if (res.status === 404) {
         appData = {
           dob1: document.getElementById('child1-dob').value || '',
@@ -928,6 +983,7 @@
         fileSha = checkJson.sha;
       }
 
+      syncNormalizedBookLogs();
       sortBooksByReadDate();
       const contentStr = JSON.stringify(appData, null, 2);
       const encodedContent = btoa(unescape(encodeURIComponent(contentStr)));
@@ -1048,55 +1104,41 @@
       logs: Array.isArray(b.logs) ? b.logs.map(l => ({ ...l })) : []
     }));
 
-    const existingIndex = appData.books.findIndex(b => normalizeTitleKey(b.title) === normalizeTitleKey(title));
-    let mergedExisting = false;
+    const existingMatches = findExistingBooksByTitle(title);
+    const template = existingMatches.find(x => x.photo) || existingMatches[0] || null;
 
-    if (existingIndex > -1) {
-      mergedExisting = true;
-      const target = appData.books[existingIndex];
-      const baseLogs = Array.isArray(target.logs) && target.logs.length > 0
-        ? target.logs
-        : [{ date: target.date || date, count: Math.max(1, parseInt(target.count, 10) || 1) }];
-      const updatedLogs = appendReadingLog(baseLogs, date, readCount);
-
-      let mergedMemo = target.memo || '';
-      if (memoInput && memoInput !== mergedMemo) {
-        mergedMemo = mergedMemo ? `${mergedMemo} / ${memoInput}` : memoInput;
-      }
-
-      appData.books[existingIndex] = {
-        ...target,
-        lang: target.lang || selectedLang,
-        isbn: target.isbn || isbnInput,
-        series: target.series || seriesInput,
-        ar: target.ar || arInput,
-        lexile: target.lexile || lexileInput,
-        reader: selectedReader,
-        memo: mergedMemo,
-        logs: updatedLogs
-      };
-    } else {
-      const newBook = {
-        id: Date.now(),
-        lang: selectedLang,
-        isbn: isbnInput,
-        title: title,
-        series: seriesInput,
-        ar: arInput,
-        lexile: lexileInput,
-        date: date,
-        count: readCount,
-        reader: selectedReader,
-        memo: memoInput,
-        photo: currentPhotoBase64,
-        logs: [{ date: date, count: readCount }]
-      };
-      appData.books.push(newBook);
+    // 기존 책에 비어 있던 ISBN/시리즈/AR/렉사일이 새로 입력되면 기존 항목들에도 보완
+    if (existingMatches.length > 0) {
+      existingMatches.forEach(item => {
+        if (!item.isbn && isbnInput) item.isbn = isbnInput;
+        if (!item.series && seriesInput) item.series = seriesInput;
+        if (!item.ar && arInput) item.ar = arInput;
+        if (!item.lexile && lexileInput) item.lexile = lexileInput;
+        if (!item.photo && currentPhotoBase64) item.photo = currentPhotoBase64;
+      });
     }
 
+    const newBook = {
+      id: Date.now(),
+      lang: selectedLang,
+      isbn: isbnInput || (template ? template.isbn || '' : ''),
+      title: title,
+      series: seriesInput || (template ? template.series || '' : ''),
+      ar: arInput || (template ? template.ar || '' : ''),
+      lexile: lexileInput || (template ? template.lexile || '' : ''),
+      date: date,
+      count: readCount,
+      reader: selectedReader,
+      memo: memoInput,
+      photo: currentPhotoBase64 || (template ? template.photo || '' : ''),
+      logs: []
+    };
+
+    appData.books.push(newBook);
+    syncNormalizedBookLogs();
     sortBooksByReadDate();
 
-    const success = await saveToGitHub(mergedExisting ? `Append reading log: ${title}` : `Add book: ${title}`);
+    const success = await saveToGitHub(`Add book entry (${date}): ${title}`);
     btn.disabled = false;
 
     if (success) {
@@ -1115,8 +1157,8 @@
       selectReader('both', document.querySelectorAll('.child-opt')[0]);
       selectLang('en', document.querySelector('.lang-opt[data-lang="en"]'));
 
-      if (mergedExisting) {
-        alert(`기존에 읽었던 기록이 있는 책이라 '${date} (${readCount}회)' 회독 로그가 합쳐졌습니다!`);
+      if (existingMatches.length > 0) {
+        alert(`'${date}' 독서 기록이 책장에 올라갔고, 이 책의 누적 통계 로그(총 ${newBook.totalBookReads}회)에도 합산되었습니다!`);
       } else {
         alert('가족 책장에 저장되었습니다!');
       }
@@ -1166,12 +1208,14 @@
       memo: document.getElementById('edit-book-memo').value.trim()
     };
 
+    syncNormalizedBookLogs();
     closeEditModal();
     updateExistingBookNotice();
     renderBooks();
     const success = await saveToGitHub(`Edit book info: ${newTitle}`);
     if (!success) {
       appData.books[idx] = prev;
+      syncNormalizedBookLogs();
       updateExistingBookNotice();
       renderBooks();
     }
@@ -1180,24 +1224,23 @@
   async function incrementCount(id) {
     const idx = appData.books.findIndex(b => b.id === id);
     if (idx > -1) {
-      const today = new Date().toISOString().split('T')[0];
       const target = appData.books[idx];
-      const baseLogs = Array.isArray(target.logs) && target.logs.length > 0
-        ? target.logs
-        : [{ date: target.date || today, count: Math.max(1, parseInt(target.count, 10) || 1) }];
-
-      target.count += 1;
-      target.logs = appendReadingLog(baseLogs, today, 1);
+      target.count = (Math.max(1, parseInt(target.count, 10) || 1)) + 1;
+      syncNormalizedBookLogs();
 
       renderBooks();
-      await saveToGitHub(`Read +1: ${target.title}`);
+      await saveToGitHub(`Read +1 (${target.date}): ${target.title}`);
     }
   }
 
   async function deleteBook(id) {
-    if (!confirm('이 독서 기록을 삭제할까요? (배우자 화면에서도 삭제됩니다)')) return;
-    const backup = [...appData.books];
+    if (!confirm('이 날짜의 독서 기록을 삭제할까요? (배우자 화면에서도 삭제됩니다)')) return;
+    const backup = appData.books.map(b => ({
+      ...b,
+      logs: Array.isArray(b.logs) ? b.logs.map(l => ({ ...l })) : []
+    }));
     appData.books = appData.books.filter(b => b.id !== id);
+    syncNormalizedBookLogs();
     updateExistingBookNotice();
     renderBooks();
     const success = await saveToGitHub('Delete book record');
@@ -1209,6 +1252,7 @@
   }
 
   function renderBooks() {
+    syncNormalizedBookLogs();
     sortBooksByReadDate();
     const container = document.getElementById('book-list-container');
     const keyword = document.getElementById('search-input').value.toLowerCase();
@@ -1218,21 +1262,26 @@
     const isEditor = Boolean(ghToken && ghToken.trim().length > 10);
 
     let totalReads = 0;
-    let arSum = 0;
-    let arCount = 0;
+    const uniqueTitleKeys = new Set();
+    const uniqueArByTitle = new Map();
 
     appData.books.forEach(b => {
-      totalReads += b.count;
+      totalReads += Math.max(1, parseInt(b.count, 10) || 1);
+      const key = normalizeTitleKey(b.title) || `__id_${b.id}`;
+      uniqueTitleKeys.add(key);
+
       const bookLang = getBookLang(b);
-      if (bookLang === 'en' && b.ar && !isNaN(parseFloat(b.ar))) {
-        arSum += parseFloat(b.ar);
-        arCount++;
+      if (bookLang === 'en' && b.ar && !isNaN(parseFloat(b.ar)) && !uniqueArByTitle.has(key)) {
+        uniqueArByTitle.set(key, parseFloat(b.ar));
       }
     });
 
-    document.getElementById('stat-total-books').innerText = appData.books.length;
+    let arSum = 0;
+    uniqueArByTitle.forEach(v => { arSum += v; });
+
+    document.getElementById('stat-total-books').innerText = uniqueTitleKeys.size;
     document.getElementById('stat-total-reads').innerText = totalReads;
-    document.getElementById('stat-avg-ar').innerText = arCount > 0 ? (arSum / arCount).toFixed(1) : '-';
+    document.getElementById('stat-avg-ar').innerText = uniqueArByTitle.size > 0 ? (arSum / uniqueArByTitle.size).toFixed(1) : '-';
 
     const filtered = appData.books.filter(b => {
       const bookLang = getBookLang(b);
@@ -1269,6 +1318,7 @@
       const bookLang = getBookLang(b);
       const ageBadges = getAgeBadgesHtml(b.reader, b.date);
       const hasIndex = Boolean(b.ar || b.lexile);
+      const bookTotal = b.totalBookReads || b.count;
       return `
         <div class="book-card">
           ${b.photo ? `<img src="${b.photo}" class="book-cover">` : `<div class="book-cover">표지<br>없음</div>`}
@@ -1294,9 +1344,10 @@
             ${b.memo ? `<div style="font-size:12px; color:#555; margin-top:6px; background:#F8F9FA; padding:6px 8px; border-radius:6px;">💬 ${b.memo}</div>` : ''}
             <div class="count-box">
               ${isEditor 
-                ? `<button class="btn-count" onclick="incrementCount(${b.id})">📖 읽음 +1 (누적 ${b.count}회)</button>`
-                : `<span class="count-readonly">📖 누적 ${b.count}회 읽음</span>`
+                ? `<button class="btn-count" onclick="incrementCount(${b.id})">📖 이날 ${b.count}회 (+1)</button>`
+                : `<span class="count-readonly">📖 이날 ${b.count}회 읽음</span>`
               }
+              <span class="total-read-chip">이 책 총 ${bookTotal}회</span>
             </div>
           </div>
         </div>

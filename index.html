@@ -1,3 +1,16 @@
+아, 죄송해요! 부분 수정 안내라 헷갈리셨죠. 그냥 **기존 `index.html`을 지우고 아래 전체 코드로 한 번에 덮어쓰기** 하시면 됩니다.
+
+### 이번에 바로 고친 것
+
+* **큰 `books.json` 로딩 복구:** `json.content` 디코딩 오류나 용량 제한으로 화면이 멈출 때 `download_url`로 다시 받아오도록 바꾸고, UTF-8 디코딩도 안전하게 처리했습니다.
+* **초기 로드 시 불필요한 자동 저장 제거:** 열자마자 `saveToGitHub()`를 다시 호출하지 않도록 빼서 로딩 바가 안 꺼지거나 목록이 안 뜨는 문제를 막았습니다.
+* **사진 용량 소폭 축소:** `MAX_WIDTH = 200`, JPEG 품질 `0.5`로 맞춰 `books.json`이 과도하게 커지는 걸 줄였습니다.
+
+---
+
+### 덮어쓰기용 `index.html` 전체 코드
+
+```html
 <!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -429,20 +442,46 @@
   let selectedReader = 'both';
   let selectedLang = 'en';
 
+  function decodeBase64Utf8(base64Str) {
+    const clean = (base64Str || '').replace(/\s+/g, '');
+    const binary = atob(clean);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return new TextDecoder('utf-8').decode(bytes);
+  }
+
+  function compressImageDataUrl(dataUrl, maxWidth = 200, quality = 0.5) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.onerror = () => resolve(dataUrl || '');
+      img.src = dataUrl;
+    });
+  }
+
   function getBookLang(book) {
     if (book && (book.lang === 'ko' || book.lang === 'en')) {
       return book.lang;
     }
-    const title = (book && book.title) || '';
+    const title = String((book && book.title) || '');
     const hasHangul = /[\uac00-\ud7a3]/.test(title);
     const hasLatin = /[a-zA-Z]/.test(title);
     if (hasHangul && !hasLatin) return 'ko';
     return 'en';
   }
 
-  // 띄어쓰기·대소문자·앞뒤 기호를 무시한 제목 정규화 키
   function normalizeTitleKey(title) {
-    return (title || '')
+    return String(title || '')
       .toLowerCase()
       .replace(/[\s\u00A0]+/g, '')
       .replace(/^[^a-z0-9\u3131-\u318e\uac00-\ud7a3\u4e00-\u9fff]+|[^a-z0-9\u3131-\u318e\uac00-\ud7a3\u4e00-\u9fff]+$/g, '');
@@ -454,8 +493,6 @@
     return appData.books.filter(b => normalizeTitleKey(b.title) === targetKey);
   }
 
-  // 같은 책(정규화 제목 동일)의 날짜별 기록을 통합해 통계용 logs와 책 전체 누적 회독수 동기화
-  // 또한 이전 버전에서 logs에만 합쳐지고 날짜 카드가 없던 기록이 있으면 자동으로 날짜 카드 복원
   function syncNormalizedBookLogs() {
     const groups = new Map();
 
@@ -464,8 +501,6 @@
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(b);
     });
-
-    let recoveredMissingCards = false;
 
     groups.forEach(items => {
       const dateCountFromCards = new Map();
@@ -509,7 +544,6 @@
           appData.books.push(newEntry);
           items.push(newEntry);
           dateCountFromCards.set(logDate, logCnt);
-          recoveredMissingCards = true;
         }
       });
 
@@ -524,8 +558,6 @@
         item.totalBookReads = totalReadsForBook;
       });
     });
-
-    return recoveredMissingCards;
   }
 
   function onTitleInput() {
@@ -745,26 +777,14 @@
       const resp = await fetch(secureUrl);
       if (!resp.ok) return '';
       const blob = await resp.blob();
-      return await new Promise((resolve) => {
+      const rawDataUrl = await new Promise((resolve) => {
         const reader = new FileReader();
-        reader.onloadend = () => {
-          const img = new Image();
-          img.onload = () => {
-            const canvas = document.createElement('canvas');
-            const MAX_WIDTH = 280;
-            const scale = img.width > MAX_WIDTH ? MAX_WIDTH / img.width : 1;
-            canvas.width = Math.round(img.width * scale);
-            canvas.height = Math.round(img.height * scale);
-            const ctx = canvas.getContext('2d');
-            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-            resolve(canvas.toDataURL('image/jpeg', 0.65));
-          };
-          img.onerror = () => resolve('');
-          img.src = reader.result;
-        };
+        reader.onloadend = () => resolve(reader.result || '');
         reader.onerror = () => resolve('');
         reader.readAsDataURL(blob);
       });
+      if (!rawDataUrl) return '';
+      return await compressImageDataUrl(rawDataUrl, 200, 0.5);
     } catch (e) {
       return '';
     }
@@ -882,12 +902,8 @@
       }
 
       document.getElementById('book-title').value = title;
-      if (isbn) {
-        document.getElementById('book-isbn').value = isbn;
-      }
-      if (series) {
-        document.getElementById('book-series').value = series;
-      }
+      if (isbn) document.getElementById('book-isbn').value = isbn;
+      if (series) document.getElementById('book-series').value = series;
 
       let coverApplied = false;
       if (coverUrl) {
@@ -935,30 +951,37 @@
       if (res.ok) {
         const json = await res.json();
         fileSha = json.sha;
-        const decoded = decodeURIComponent(escape(atob(json.content)));
-        const parsed = JSON.parse(decoded);
-        appData = {
-          dob1: parsed.dob1 || parsed.dob || '',
-          dob2: parsed.dob2 || '',
-          books: Array.isArray(parsed.books) ? parsed.books : []
-        };
-        const recovered = syncNormalizedBookLogs();
-        sortBooksByReadDate();
-        if (appData.dob1) document.getElementById('child1-dob').value = appData.dob1;
-        if (appData.dob2) document.getElementById('child2-dob').value = appData.dob2;
-        if (recovered && ghToken) {
-          await saveToGitHub('Restore daily reading entry from logs');
+
+        let parsed = null;
+        if (json.content && json.encoding === 'base64') {
+          try {
+            parsed = JSON.parse(decodeBase64Utf8(json.content));
+          } catch (decodeErr) {
+            parsed = null;
+          }
+        }
+        if (!parsed && json.download_url) {
+          const rawRes = await fetch(`${json.download_url}?t=${Date.now()}`);
+          if (rawRes.ok) parsed = await rawRes.json();
+        }
+
+        if (parsed) {
+          appData = {
+            dob1: parsed.dob1 || parsed.dob || '',
+            dob2: parsed.dob2 || '',
+            books: Array.isArray(parsed.books) ? parsed.books : []
+          };
+          syncNormalizedBookLogs();
+          sortBooksByReadDate();
+          if (appData.dob1) document.getElementById('child1-dob').value = appData.dob1;
+          if (appData.dob2) document.getElementById('child2-dob').value = appData.dob2;
         }
       } else if (res.status === 404) {
-        appData = {
-          dob1: document.getElementById('child1-dob').value || '',
-          dob2: document.getElementById('child2-dob').value || '',
-          books: []
-        };
+        appData = { dob1: '', dob2: '', books: [] };
         fileSha = null;
       }
     } catch (e) {
-      console.error(e);
+      console.error('fetchFromGitHub error:', e);
     } finally {
       showLoading(false);
       updateExistingBookNotice();
@@ -986,7 +1009,10 @@
       syncNormalizedBookLogs();
       sortBooksByReadDate();
       const contentStr = JSON.stringify(appData, null, 2);
-      const encodedContent = btoa(unescape(encodeURIComponent(contentStr)));
+      const bytes = new TextEncoder().encode(contentStr);
+      let binary = '';
+      for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+      const encodedContent = btoa(binary);
 
       const body = { message: commitMsg, content: encodedContent };
       if (fileSha) body.sha = fileSha;
@@ -1024,9 +1050,7 @@
     document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
     el.classList.add('active');
     document.getElementById('tab-' + tabName).classList.add('active');
-    if (tabName === 'add') {
-      updateExistingBookNotice();
-    }
+    if (tabName === 'add') updateExistingBookNotice();
   }
 
   function handleImageUpload(event) {
@@ -1034,22 +1058,11 @@
     if (!file) return;
 
     const reader = new FileReader();
-    reader.onload = function(e) {
-      const img = new Image();
-      img.onload = function() {
-        const canvas = document.createElement('canvas');
-        const MAX_WIDTH = 280;
-        const scale = MAX_WIDTH / img.width;
-        canvas.width = MAX_WIDTH;
-        canvas.height = img.height * scale;
-
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        setPreviewImage(canvas.toDataURL('image/jpeg', 0.65));
-        event.target.value = '';
-        setLookupStatus('직접 촬영/선택한 표지 사진으로 적용되었습니다. [📷 사진 문자로 책 조회하기]도 바로 누를 수 있어요.');
-      };
-      img.src = e.target.result;
+    reader.onload = async function(e) {
+      const compressed = await compressImageDataUrl(e.target.result, 200, 0.5);
+      setPreviewImage(compressed);
+      event.target.value = '';
+      setLookupStatus('직접 촬영/선택한 표지 사진으로 적용되었습니다. [📷 사진 문자로 책 조회하기]도 바로 누를 수 있어요.');
     };
     reader.readAsDataURL(file);
   }
@@ -1107,7 +1120,6 @@
     const existingMatches = findExistingBooksByTitle(title);
     const template = existingMatches.find(x => x.photo) || existingMatches[0] || null;
 
-    // 기존 책에 비어 있던 ISBN/시리즈/AR/렉사일이 새로 입력되면 기존 항목들에도 보완
     if (existingMatches.length > 0) {
       existingMatches.forEach(item => {
         if (!item.isbn && isbnInput) item.isbn = isbnInput;
@@ -1252,107 +1264,111 @@
   }
 
   function renderBooks() {
-    syncNormalizedBookLogs();
-    sortBooksByReadDate();
-    const container = document.getElementById('book-list-container');
-    const keyword = document.getElementById('search-input').value.toLowerCase();
-    const langFilter = document.getElementById('lang-filter').value;
-    const childFilter = document.getElementById('child-filter').value;
-    const arFilter = document.getElementById('ar-filter').value;
-    const isEditor = Boolean(ghToken && ghToken.trim().length > 10);
+    try {
+      syncNormalizedBookLogs();
+      sortBooksByReadDate();
+      const container = document.getElementById('book-list-container');
+      const keyword = String(document.getElementById('search-input').value || '').toLowerCase();
+      const langFilter = document.getElementById('lang-filter').value;
+      const childFilter = document.getElementById('child-filter').value;
+      const arFilter = document.getElementById('ar-filter').value;
+      const isEditor = Boolean(ghToken && ghToken.trim().length > 10);
 
-    let totalReads = 0;
-    const uniqueTitleKeys = new Set();
-    const uniqueArByTitle = new Map();
+      let totalReads = 0;
+      const uniqueTitleKeys = new Set();
+      const uniqueArByTitle = new Map();
 
-    appData.books.forEach(b => {
-      totalReads += Math.max(1, parseInt(b.count, 10) || 1);
-      const key = normalizeTitleKey(b.title) || `__id_${b.id}`;
-      uniqueTitleKeys.add(key);
+      appData.books.forEach(b => {
+        totalReads += Math.max(1, parseInt(b.count, 10) || 1);
+        const key = normalizeTitleKey(b.title) || `__id_${b.id}`;
+        uniqueTitleKeys.add(key);
 
-      const bookLang = getBookLang(b);
-      if (bookLang === 'en' && b.ar && !isNaN(parseFloat(b.ar)) && !uniqueArByTitle.has(key)) {
-        uniqueArByTitle.set(key, parseFloat(b.ar));
+        const bookLang = getBookLang(b);
+        if (bookLang === 'en' && b.ar && !isNaN(parseFloat(b.ar)) && !uniqueArByTitle.has(key)) {
+          uniqueArByTitle.set(key, parseFloat(b.ar));
+        }
+      });
+
+      let arSum = 0;
+      uniqueArByTitle.forEach(v => { arSum += v; });
+
+      document.getElementById('stat-total-books').innerText = uniqueTitleKeys.size;
+      document.getElementById('stat-total-reads').innerText = totalReads;
+      document.getElementById('stat-avg-ar').innerText = uniqueArByTitle.size > 0 ? (arSum / uniqueArByTitle.size).toFixed(1) : '-';
+
+      const filtered = appData.books.filter(b => {
+        const bookLang = getBookLang(b);
+        if (langFilter !== 'all' && bookLang !== langFilter) return false;
+
+        const titleStr = String(b.title || '').toLowerCase();
+        const seriesStr = String(b.series || '').toLowerCase();
+        const isbnStr = String(b.isbn || '').toLowerCase();
+        const matchText = titleStr.includes(keyword) || seriesStr.includes(keyword) || isbnStr.includes(keyword);
+        if (!matchText) return false;
+
+        const r = b.reader || 'both';
+        if (childFilter === 'both' && r !== 'both') return false;
+        if (childFilter === 'child1' && r !== 'child1' && r !== 'both') return false;
+        if (childFilter === 'child2' && r !== 'child2' && r !== 'both') return false;
+
+        if (arFilter === 'all') return true;
+        if (bookLang !== 'en') return false;
+        const arVal = parseFloat(b.ar);
+        if (isNaN(arVal)) return false;
+        if (arFilter === '0-1') return arVal < 1.0;
+        if (arFilter === '1-2') return arVal >= 1.0 && arVal < 2.0;
+        if (arFilter === '2-3') return arVal >= 2.0 && arVal < 3.0;
+        if (arFilter === '3+') return arVal >= 3.0;
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div style="text-align:center; padding:40px 0; color:#999;">등록된 책이 없습니다.<br>${isEditor ? '상단 <b>[+ 책 기록하기]</b>에서 첫 책을 올려보세요!' : '우측 상단 <b>[⚙️ 가족연동]</b>에서 토큰을 입력하면 기록할 수 있습니다.'}</div>`;
+        return;
       }
-    });
 
-    let arSum = 0;
-    uniqueArByTitle.forEach(v => { arSum += v; });
-
-    document.getElementById('stat-total-books').innerText = uniqueTitleKeys.size;
-    document.getElementById('stat-total-reads').innerText = totalReads;
-    document.getElementById('stat-avg-ar').innerText = uniqueArByTitle.size > 0 ? (arSum / uniqueArByTitle.size).toFixed(1) : '-';
-
-    const filtered = appData.books.filter(b => {
-      const bookLang = getBookLang(b);
-      if (langFilter !== 'all' && bookLang !== langFilter) return false;
-
-      const matchText =
-        b.title.toLowerCase().includes(keyword) ||
-        (b.series && b.series.toLowerCase().includes(keyword)) ||
-        (b.isbn && b.isbn.toLowerCase().includes(keyword));
-      if (!matchText) return false;
-
-      const r = b.reader || 'both';
-      if (childFilter === 'both' && r !== 'both') return false;
-      if (childFilter === 'child1' && r !== 'child1' && r !== 'both') return false;
-      if (childFilter === 'child2' && r !== 'child2' && r !== 'both') return false;
-
-      if (arFilter === 'all') return true;
-      if (bookLang !== 'en') return false;
-      const arVal = parseFloat(b.ar);
-      if (isNaN(arVal)) return false;
-      if (arFilter === '0-1') return arVal < 1.0;
-      if (arFilter === '1-2') return arVal >= 1.0 && arVal < 2.0;
-      if (arFilter === '2-3') return arVal >= 2.0 && arVal < 3.0;
-      if (arFilter === '3+') return arVal >= 3.0;
-      return true;
-    });
-
-    if (filtered.length === 0) {
-      container.innerHTML = `<div style="text-align:center; padding:40px 0; color:#999;">등록된 책이 없습니다.<br>${isEditor ? '상단 <b>[+ 책 기록하기]</b>에서 첫 책을 올려보세요!' : '우측 상단 <b>[⚙️ 가족연동]</b>에서 토큰을 입력하면 기록할 수 있습니다.'}</div>`;
-      return;
-    }
-
-    container.innerHTML = filtered.map(b => {
-      const bookLang = getBookLang(b);
-      const ageBadges = getAgeBadgesHtml(b.reader, b.date);
-      const hasIndex = Boolean(b.ar || b.lexile);
-      const bookTotal = b.totalBookReads || b.count;
-      return `
-        <div class="book-card">
-          ${b.photo ? `<img src="${b.photo}" class="book-cover">` : `<div class="book-cover">표지<br>없음</div>`}
-          <div class="book-info">
-            ${b.series ? `<div class="book-series">${b.series}</div>` : ''}
-            <h3 class="book-title">${b.title}</h3>
-            <div class="badges">
-              <span class="badge ${bookLang}">${bookLang === 'ko' ? '한글책' : '영어책'}</span>
-              ${ageBadges}
-              ${b.ar ? `<span class="badge">AR ${b.ar}</span>` : ''}
-              ${b.lexile ? `<span class="badge">Lexile ${b.lexile}</span>` : ''}
-              ${!hasIndex && bookLang === 'en' ? `<span class="badge pending">지수 미입력</span>` : ''}
-            </div>
-            <div class="book-meta">
-              <span>기록일: ${b.date}${b.isbn ? ` · ISBN ${b.isbn}` : ''}</span>
-              ${isEditor ? `
-                <div class="card-actions">
-                  <button class="btn-edit" onclick="openEditModal(${b.id})">정보·지수 수정</button>
-                  <button class="btn-del" onclick="deleteBook(${b.id})">삭제</button>
-                </div>
-              ` : ''}
-            </div>
-            ${b.memo ? `<div style="font-size:12px; color:#555; margin-top:6px; background:#F8F9FA; padding:6px 8px; border-radius:6px;">💬 ${b.memo}</div>` : ''}
-            <div class="count-box">
-              ${isEditor 
-                ? `<button class="btn-count" onclick="incrementCount(${b.id})">📖 이날 ${b.count}회 (+1)</button>`
-                : `<span class="count-readonly">📖 이날 ${b.count}회 읽음</span>`
-              }
-              <span class="total-read-chip">이 책 총 ${bookTotal}회</span>
+      container.innerHTML = filtered.map(b => {
+        const bookLang = getBookLang(b);
+        const ageBadges = getAgeBadgesHtml(b.reader, b.date);
+        const hasIndex = Boolean(b.ar || b.lexile);
+        const bookTotal = b.totalBookReads || b.count;
+        return `
+          <div class="book-card">
+            ${b.photo ? `<img src="${b.photo}" class="book-cover">` : `<div class="book-cover">표지<br>없음</div>`}
+            <div class="book-info">
+              ${b.series ? `<div class="book-series">${b.series}</div>` : ''}
+              <h3 class="book-title">${b.title}</h3>
+              <div class="badges">
+                <span class="badge ${bookLang}">${bookLang === 'ko' ? '한글책' : '영어책'}</span>
+                ${ageBadges}
+                ${b.ar ? `<span class="badge">AR ${b.ar}</span>` : ''}
+                ${b.lexile ? `<span class="badge">Lexile ${b.lexile}</span>` : ''}
+                ${!hasIndex && bookLang === 'en' ? `<span class="badge pending">지수 미입력</span>` : ''}
+              </div>
+              <div class="book-meta">
+                <span>기록일: ${b.date}${b.isbn ? ` · ISBN ${b.isbn}` : ''}</span>
+                ${isEditor ? `
+                  <div class="card-actions">
+                    <button class="btn-edit" onclick="openEditModal(${b.id})">정보·지수 수정</button>
+                    <button class="btn-del" onclick="deleteBook(${b.id})">삭제</button>
+                  </div>
+                ` : ''}
+              </div>
+              ${b.memo ? `<div style="font-size:12px; color:#555; margin-top:6px; background:#F8F9FA; padding:6px 8px; border-radius:6px;">💬 ${b.memo}</div>` : ''}
+              <div class="count-box">
+                ${isEditor 
+                  ? `<button class="btn-count" onclick="incrementCount(${b.id})">📖 이날 ${b.count}회 (+1)</button>`
+                  : `<span class="count-readonly">📖 이날 ${b.count}회 읽음</span>`
+                }
+                <span class="total-read-chip">이 책 총 ${bookTotal}회</span>
+              </div>
             </div>
           </div>
-        </div>
-      `;
-    }).join('');
+        `;
+      }).join('');
+    } catch (e) {
+      console.error('renderBooks error:', e);
+    }
   }
 
   function openModal() { document.getElementById('settings-modal').classList.add('active'); }
@@ -1388,3 +1404,7 @@
 </script>
 </body>
 </html>
+
+```
+
+올리신 뒤 시크릿 탭이나 새로고침으로 열었을 때 맨 위 로딩 바가 사라지고 `books.json` 기록이 그대로 뜨는지 확인해 주세요!

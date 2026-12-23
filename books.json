@@ -3,6 +3,27 @@
   "dob2": "2025-03-11",
   "books": [
     {
+      "id": 1798006174509,
+      "lang": "en",
+      "isbn": "",
+      "title": "This Book is Not a Piece of Cheese",
+      "series": "",
+      "ar": "",
+      "lexile": "",
+      "date": "2026-12-22",
+      "count": 1,
+      "reader": "both",
+      "memo": "이거 재아재민이가 재밌어하며 들고왔는데, 의외로 별 반응없었음ㅜㅜ",
+      "photo": "",
+      "logs": [
+        {
+          "date": "2026-12-22",
+          "count": 1
+        }
+      ],
+      "totalBookReads": 1
+    },
+    {
       "id": 1798006048399,
       "lang": "en",
       "isbn": "",

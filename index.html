@@ -29,8 +29,8 @@
   .icon-btn { background: none; border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px; font-size: 13px; color: var(--subtext); cursor: pointer; }
 
   /* 탭 네비게이션 */
-  .tabs { display: flex; background: var(--card); border-bottom: 1px solid var(--border); }
-  .tab { flex: 1; text-align: center; padding: 12px 0; font-size: 14px; font-weight: 600; color: var(--subtext); cursor: pointer; border-bottom: 2px solid transparent; }
+  .tabs { display: flex; background: var(--card); border-bottom: 1px solid var(--border); overflow-x: auto; }
+  .tab { flex: 1; text-align: center; padding: 12px 6px; font-size: 13px; font-weight: 600; color: var(--subtext); cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; }
   .tab.active { color: var(--primary); border-bottom: 2px solid var(--primary); }
 
   /* 컨테이너 */
@@ -49,13 +49,27 @@
   .filter-bar input, .filter-bar select { padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; background: var(--card); }
   .filter-bar input { flex: 1; min-width: 110px; }
 
+  /* 날짜별 단체 사진 섹션 */
+  .date-group-header { display: flex; align-items: center; justify-content: space-between; margin: 16px 0 8px 0; padding-bottom: 4px; border-bottom: 1px solid var(--border); }
+  .date-group-title { font-size: 14px; font-weight: 700; color: var(--text); }
+  .date-group-count { font-size: 12px; color: var(--subtext); font-weight: 600; }
+  .daily-photo-strip { display: flex; gap: 8px; margin-bottom: 10px; overflow-x: auto; padding-bottom: 2px; }
+  .daily-photo-thumb { width: 120px; height: 90px; border-radius: 10px; object-fit: cover; border: 1px solid var(--border); flex-shrink: 0; background: #EEE; }
+
   /* 아이·언어 선택 세그먼트 버튼 */
   .child-selector { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  .child-opt { border: 1px solid var(--border); background: #FAFAFA; border-radius: 10px; padding: 10px 6px; text-align: center; font-size: 13px; font-weight: 600; color: var(--subtext); cursor: pointer; }
-  .child-opt.active { border-color: var(--primary); background: var(--primary-light); color: var(--primary); }
+  .child-opt, .bulk-child-opt { border: 1px solid var(--border); background: #FAFAFA; border-radius: 10px; padding: 10px 6px; text-align: center; font-size: 13px; font-weight: 600; color: var(--subtext); cursor: pointer; }
+  .child-opt.active, .bulk-child-opt.active { border-color: var(--primary); background: var(--primary-light); color: var(--primary); }
   .lang-selector { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
   .lang-opt { border: 1px solid var(--border); background: #FAFAFA; border-radius: 10px; padding: 9px 8px; text-align: center; font-size: 13px; font-weight: 600; color: var(--subtext); cursor: pointer; }
   .lang-opt.active { border-color: var(--secondary); background: var(--secondary-light); color: var(--secondary); }
+
+  /* 일괄 기록 전용 칩/사진 미리보기 */
+  .quick-chip-box { display: flex; flex-wrap: wrap; gap: 6px; max-height: 140px; overflow-y: auto; padding: 8px; background: #F8FAFC; border: 1px solid var(--border); border-radius: 10px; margin-top: 6px; }
+  .quick-chip { font-size: 12px; padding: 5px 9px; border-radius: 14px; background: white; border: 1px solid var(--border); color: #334155; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .quick-chip:active { background: var(--primary-light); border-color: var(--primary); color: var(--primary); }
+  .bulk-preview-row { display: flex; gap: 8px; margin-top: 10px; justify-content: center; flex-wrap: wrap; }
+  .bulk-preview-img { width: 110px; height: 84px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); }
 
   /* 조회 및 OCR 박스 */
   .lookup-row { display: flex; gap: 8px; }
@@ -72,12 +86,12 @@
   .existing-notice { display: none; margin-top: 6px; padding: 8px 10px; border-radius: 8px; background: var(--primary-light); border: 1px solid #FFD2B3; color: #B84A00; font-size: 12px; font-weight: 600; line-height: 1.4; }
 
   /* 책 카드 리스트 */
-  .book-card { background: var(--card); border-radius: 14px; padding: 14px; margin-bottom: 12px; display: flex; gap: 14px; box-shadow: 0 2px 6px rgba(0,0,0,0.04); }
-  .book-cover { width: 72px; height: 96px; border-radius: 8px; object-fit: cover; background: #EEE; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #999; text-align: center; }
+  .book-card { background: var(--card); border-radius: 14px; padding: 14px; margin-bottom: 10px; display: flex; gap: 14px; box-shadow: 0 2px 6px rgba(0,0,0,0.04); }
+  .book-cover { width: 64px; height: 86px; border-radius: 8px; object-fit: cover; background: #EEE; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #999; text-align: center; }
   .book-info { flex: 1; min-width: 0; }
   .book-series { font-size: 11px; color: var(--secondary); font-weight: 600; margin-bottom: 2px; }
-  .book-title { font-size: 16px; font-weight: 700; margin: 0 0 6px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .badges { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+  .book-title { font-size: 15px; font-weight: 700; margin: 0 0 6px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .badges { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
   .badge { font-size: 11px; padding: 3px 7px; border-radius: 6px; background: #F1F3F5; color: #495057; font-weight: 600; }
   .badge.c1 { background: var(--primary-light); color: var(--primary); }
   .badge.c2 { background: var(--secondary-light); color: var(--secondary); }
@@ -89,10 +103,10 @@
   
   /* 카운트 및 액션 버튼 */
   .count-box { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
-  .btn-count { background: var(--primary); color: white; border: none; border-radius: 8px; padding: 6px 12px; font-size: 13px; font-weight: 700; cursor: pointer; }
+  .btn-count { background: var(--primary); color: white; border: none; border-radius: 8px; padding: 5px 11px; font-size: 12px; font-weight: 700; cursor: pointer; }
   .btn-count:active { transform: scale(0.96); }
-  .count-readonly { font-size: 13px; font-weight: 700; color: var(--primary); background: var(--primary-light); padding: 4px 10px; border-radius: 8px; }
-  .total-read-chip { font-size: 12px; font-weight: 600; color: #555; background: #F1F3F5; padding: 4px 8px; border-radius: 7px; }
+  .count-readonly { font-size: 12px; font-weight: 700; color: var(--primary); background: var(--primary-light); padding: 4px 9px; border-radius: 8px; }
+  .total-read-chip { font-size: 11px; font-weight: 600; color: #555; background: #F1F3F5; padding: 4px 8px; border-radius: 7px; }
   .btn-edit { background: #F1F5F9; border: 1px solid var(--border); color: #334155; font-size: 11px; font-weight: 600; border-radius: 6px; cursor: pointer; padding: 3px 7px; }
   .btn-del { background: none; border: none; color: #ADB5BD; font-size: 12px; cursor: pointer; padding: 4px; }
 
@@ -102,7 +116,7 @@
   .form-group label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: var(--text); }
   .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; font-size: 14px; }
   .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .photo-upload-box { border: 2px dashed var(--border); border-radius: 12px; padding: 16px; text-align: center; cursor: pointer; background: #FAFAFA; }
+  .photo-upload-box { border: 2px dashed var(--border); border-radius: 12px; padding: 14px; text-align: center; cursor: pointer; background: #FAFAFA; }
   .photo-preview { max-width: 120px; max-height: 150px; border-radius: 8px; margin-top: 10px; display: none; }
   .btn-submit { width: 100%; background: var(--primary); color: white; border: none; border-radius: 12px; padding: 14px; font-size: 16px; font-weight: 700; cursor: pointer; margin-top: 6px; }
   .btn-submit:disabled { background: #CCC; cursor: not-allowed; }
@@ -130,7 +144,7 @@
 <div id="loading-bar">⏳ 깃허브와 책장을 동기화하는 중...</div>
 
 <header>
-  <h1>📚 영어 독서노트 <span id="mode-badge" class="mode-badge readonly">구경하기</span></h1>
+  <h1>📚 영어·한글 독서노트 <span id="mode-badge" class="mode-badge readonly">구경하기</span></h1>
   <div class="header-btns">
     <button class="icon-btn" onclick="fetchFromGitHub()" title="새로고침">🔄</button>
     <button class="icon-btn" onclick="openModal()">⚙️ 가족연동</button>
@@ -139,7 +153,8 @@
 
 <div class="tabs">
   <div class="tab active" onclick="switchTab('list', this)">우리집 책장</div>
-  <div class="tab" id="tab-btn-add" onclick="switchTab('add', this)" style="display:none;">+ 책 기록하기</div>
+  <div class="tab" id="tab-btn-bulk" onclick="switchTab('bulk', this)" style="display:none;">+ 한 번에 기록</div>
+  <div class="tab" id="tab-btn-add" onclick="switchTab('add', this)" style="display:none;">+ 1권 상세</div>
   <div class="tab" onclick="switchTab('recommend', this)">시기별 추천</div>
 </div>
 
@@ -186,7 +201,63 @@
     <div id="book-list-container"></div>
   </div>
 
-  <!-- 2. 책 기록하기 탭 (가족 전용) -->
+  <!-- 2. 한 번에 기록 탭 (단체 사진 1~2장 + 목록 일괄 저장) -->
+  <div id="tab-bulk" class="section">
+    <div class="form-card">
+      <div class="row-2">
+        <div class="form-group">
+          <label>📅 읽은 날짜 *</label>
+          <input type="date" id="bulk-date">
+        </div>
+        <div class="form-group">
+          <label>🔁 기본 횟수(권당)</label>
+          <input type="number" id="bulk-count" value="1" min="1">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>👶 누구와 읽었나요? *</label>
+        <div class="child-selector">
+          <div class="bulk-child-opt active" data-val="both" onclick="selectBulkReader('both', this)">👨‍👩‍👧‍👦 둘 다 함께</div>
+          <div class="bulk-child-opt" data-val="child1" onclick="selectBulkReader('child1', this)">👧 첫째만</div>
+          <div class="bulk-child-opt" data-val="child2" onclick="selectBulkReader('child2', this)">👦 둘째만</div>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>📸 이날 읽은 책 단체 사진 (최대 2장, 선택)</label>
+        <div class="photo-upload-box" onclick="document.getElementById('bulk-photos').click()">
+          <span id="bulk-photo-placeholder">여기를 눌러 펼친 책 사진 1~2장 선택<br><small style="color:#999">(책마다 중복 저장되지 않고 날짜별로만 가볍게 보관됩니다)</small></span>
+          <div id="bulk-photo-preview-row" class="bulk-preview-row"></div>
+        </div>
+        <input type="file" id="bulk-photos" accept="image/*" multiple style="display:none" onchange="handleBulkPhotosUpload(event)">
+      </div>
+
+      <div class="form-group">
+        <label>⚡ 기존 책 톡톡 눌러 추가하기</label>
+        <input type="text" id="bulk-chip-search" placeholder="기존 책 검색..." oninput="renderBulkQuickChips()">
+        <div id="bulk-quick-chips" class="quick-chip-box"></div>
+      </div>
+
+      <div class="form-group">
+        <label>📝 책 목록 (한 줄에 한 권씩 입력) *</label>
+        <textarea id="bulk-titles" rows="6" placeholder="예:
+Polar Bear, Polar Bear, What Do You Hear? | 곰 소리 따라하며 웃음
+Brown Bear, Brown Bear
+내가 엄마를 골랐어"></textarea>
+        <small style="color:#666; font-size:11px; display:block; margin-top:4px;">• 제목 뒤에 <b>| 반응 메모</b>를 적으면 그 책만의 메모로 저장됩니다.<br>• 기존 책과 이름이 같으면 ISBN·AR·렉사일·언어를 자동으로 연결합니다.</small>
+      </div>
+
+      <div class="form-group">
+        <label>💬 공통 반응 메모 (선택)</label>
+        <textarea id="bulk-memo" rows="2" placeholder="개별 메모가 없는 책들에 함께 들어갈 메모"></textarea>
+      </div>
+
+      <button class="btn-submit" id="btn-save-bulk" onclick="addBulkBooks()">목록 한 번에 저장하기</button>
+    </div>
+  </div>
+
+  <!-- 3. 1권 상세 기록하기 탭 (가족 전용) -->
   <div id="tab-add" class="section">
     <div class="form-card">
       <div class="form-group">
@@ -283,7 +354,7 @@
     </div>
   </div>
 
-  <!-- 3. 시기별 추천 도서 탭 -->
+  <!-- 4. 시기별 추천 도서 탭 -->
   <div id="tab-recommend" class="section">
     <div class="rec-card">
       <div class="rec-stage">STAGE 1 · 영어 노출 입문 (AR 0.1 ~ 0.9 / BR)</div>
@@ -422,11 +493,13 @@
   const GH_REPO = pathParts[0] || '';
   const DATA_FILE = 'books.json';
 
-  let appData = { dob1: '', dob2: '', books: [] };
+  let appData = { dob1: '', dob2: '', books: [], dailyPhotos: {} };
   let fileSha = null;
   let ghToken = localStorage.getItem('gh_family_token') || '';
   let currentPhotoBase64 = '';
+  let bulkPhotosBase64 = [];
   let selectedReader = 'both';
+  let selectedBulkReader = 'both';
   let selectedLang = 'en';
 
   function decodeBase64Utf8(base64Str) {
@@ -457,12 +530,18 @@
   }
 
   function getBookLang(book) {
-    if (book && (book.lang === 'ko' || book.lang === 'en')) {
-      return book.lang;
-    }
+    if (book && (book.lang === 'ko' || book.lang === 'en')) return book.lang;
     const title = String((book && book.title) || '');
     const hasHangul = /[\uac00-\ud7a3]/.test(title);
     const hasLatin = /[a-zA-Z]/.test(title);
+    if (hasHangul && !hasLatin) return 'ko';
+    return 'en';
+  }
+
+  function detectLangFromTitle(title) {
+    const str = String(title || '');
+    const hasHangul = /[\uac00-\ud7a3]/.test(str);
+    const hasLatin = /[a-zA-Z]/.test(str);
     if (hasHangul && !hasLatin) return 'ko';
     return 'en';
   }
@@ -551,9 +630,7 @@
     const titleVal = document.getElementById('book-title').value;
     if (/[\uac00-\ud7a3]/.test(titleVal) && !/[a-zA-Z]/.test(titleVal)) {
       const koOpt = document.querySelector('.lang-opt[data-lang="ko"]');
-      if (koOpt && selectedLang !== 'ko') {
-        selectLang('ko', koOpt);
-      }
+      if (koOpt && selectedLang !== 'ko') selectLang('ko', koOpt);
     }
     updateExternalSearchLinks();
     updateExistingBookNotice();
@@ -578,7 +655,9 @@
   }
 
   window.onload = async () => {
-    document.getElementById('book-date').valueAsDate = new Date();
+    const today = new Date();
+    document.getElementById('book-date').valueAsDate = today;
+    document.getElementById('bulk-date').valueAsDate = today;
     if (ghToken) document.getElementById('gh-token').value = ghToken;
     updateEditModeUI();
     updateExternalSearchLinks();
@@ -590,9 +669,7 @@
     appData.books.sort((a, b) => {
       const dateA = a.date || '';
       const dateB = b.date || '';
-      if (dateA !== dateB) {
-        return dateB.localeCompare(dateA);
-      }
+      if (dateA !== dateB) return dateB.localeCompare(dateA);
       return (b.id || 0) - (a.id || 0);
     });
   }
@@ -617,8 +694,7 @@
     const wendyLink = document.getElementById('link-wendy');
 
     if (arTerm) {
-      const encodedAr = encodeURIComponent(arTerm);
-      arLink.href = `https://www.arbookfind.com/Search?q=${encodedAr}`;
+      arLink.href = `https://www.arbookfind.com/Search?q=${encodeURIComponent(arTerm)}`;
       arLink.innerText = `↗ AR 검색 (${arTerm.slice(0, 14)})`;
     } else {
       arLink.href = 'https://www.arbookfind.com/';
@@ -626,8 +702,7 @@
     }
 
     if (lexTerm) {
-      const encodedLex = encodeURIComponent(lexTerm);
-      lexLink.href = `https://hub.lexile.com/find-a-book/results?term=${encodedLex}&sort_by%5Blabel%5D=Relevance&sort_by%5Bvalue%5D=-score`;
+      lexLink.href = `https://hub.lexile.com/find-a-book/results?term=${encodeURIComponent(lexTerm)}&sort_by%5Blabel%5D=Relevance&sort_by%5Bvalue%5D=-score`;
       lexLink.innerText = `↗ 렉사일 검색 (${lexTerm.slice(0, 14)})`;
     } else {
       lexLink.href = 'https://hub.lexile.com/find-a-book';
@@ -670,19 +745,28 @@
     el.classList.add('active');
   }
 
+  function selectBulkReader(val, el) {
+    selectedBulkReader = val;
+    document.querySelectorAll('.bulk-child-opt').forEach(opt => opt.classList.remove('active'));
+    el.classList.add('active');
+  }
+
   function updateEditModeUI() {
     const isEditor = Boolean(ghToken && ghToken.trim().length > 10);
     const badge = document.getElementById('mode-badge');
     const addTab = document.getElementById('tab-btn-add');
+    const bulkTab = document.getElementById('tab-btn-bulk');
     
     if (isEditor) {
       badge.innerText = '가족 편집모드';
       badge.classList.remove('readonly');
       addTab.style.display = 'block';
+      bulkTab.style.display = 'block';
     } else {
       badge.innerText = '구경하기';
       badge.classList.add('readonly');
       addTab.style.display = 'none';
+      bulkTab.style.display = 'none';
     }
   }
 
@@ -696,6 +780,144 @@
     const el = document.getElementById('lookup-status');
     el.innerText = msg;
     el.style.color = isError ? '#D93025' : '#4A90E2';
+  }
+
+  async function handleBulkPhotosUpload(event) {
+    const files = Array.from(event.target.files || []).slice(0, 2);
+    if (files.length === 0) return;
+
+    bulkPhotosBase64 = [];
+    for (const f of files) {
+      const dataUrl = await new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (e) => resolve(e.target.result || '');
+        reader.onerror = () => resolve('');
+        reader.readAsDataURL(f);
+      });
+      if (dataUrl) {
+        const compressed = await compressImageDataUrl(dataUrl, 420, 0.52);
+        bulkPhotosBase64.push(compressed);
+      }
+    }
+
+    const row = document.getElementById('bulk-photo-preview-row');
+    const placeholder = document.getElementById('bulk-photo-placeholder');
+    if (bulkPhotosBase64.length > 0) {
+      row.innerHTML = bulkPhotosBase64.map(src => `<img src="${src}" class="bulk-preview-img">`).join('');
+      placeholder.innerHTML = `단체 사진 ${bulkPhotosBase64.length}장 선택됨 (눌러서 다시 선택)`;
+    }
+    event.target.value = '';
+  }
+
+  function renderBulkQuickChips() {
+    const box = document.getElementById('bulk-quick-chips');
+    const q = String(document.getElementById('bulk-chip-search').value || '').toLowerCase();
+
+    const uniqueMap = new Map();
+    appData.books.forEach(b => {
+      const key = normalizeTitleKey(b.title);
+      if (!key) return;
+      if (!uniqueMap.has(key)) uniqueMap.set(key, b.title);
+    });
+
+    const titles = Array.from(uniqueMap.values()).filter(t => t.toLowerCase().includes(q));
+    if (titles.length === 0) {
+      box.innerHTML = `<span style="font-size:12px; color:#999;">일치하는 기존 책이 없습니다.</span>`;
+      return;
+    }
+
+    box.innerHTML = titles.slice(0, 30).map(t => {
+      const safe = t.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+      return `<button type="button" class="quick-chip" onclick="appendTitleToBulk('${safe}')">+ ${t}</button>`;
+    }).join('');
+  }
+
+  function appendTitleToBulk(title) {
+    const ta = document.getElementById('bulk-titles');
+    const cur = ta.value.trim();
+    ta.value = cur ? `${cur}\n${title}` : title;
+  }
+
+  async function addBulkBooks() {
+    const date = document.getElementById('bulk-date').value || new Date().toISOString().split('T')[0];
+    const readCount = Math.max(1, parseInt(document.getElementById('bulk-count').value, 10) || 1);
+    const commonMemo = document.getElementById('bulk-memo').value.trim();
+    const rawLines = document.getElementById('bulk-titles').value
+      .split('\n')
+      .map(s => s.trim())
+      .filter(Boolean);
+
+    if (rawLines.length === 0) {
+      alert('최소 1권 이상의 책 제목을 입력해주세요!');
+      return;
+    }
+
+    const btn = document.getElementById('btn-save-bulk');
+    btn.disabled = true;
+
+    const backupBooks = appData.books.map(b => ({
+      ...b,
+      logs: Array.isArray(b.logs) ? b.logs.map(l => ({ ...l })) : []
+    }));
+    const backupPhotos = JSON.parse(JSON.stringify(appData.dailyPhotos || {}));
+
+    if (!appData.dailyPhotos || typeof appData.dailyPhotos !== 'object') {
+      appData.dailyPhotos = {};
+    }
+    if (bulkPhotosBase64.length > 0) {
+      const prev = Array.isArray(appData.dailyPhotos[date]) ? appData.dailyPhotos[date] : [];
+      appData.dailyPhotos[date] = [...prev, ...bulkPhotosBase64].slice(0, 2);
+    }
+
+    const nowBase = Date.now();
+    rawLines.forEach((line, i) => {
+      const parts = line.split('|');
+      const title = (parts[0] || '').trim();
+      if (!title) return;
+      const lineMemo = parts.slice(1).join('|').trim() || commonMemo;
+
+      const existingMatches = findExistingBooksByTitle(title);
+      const template = existingMatches.find(x => x.isbn || x.ar || x.lexile || x.series) || existingMatches[0] || null;
+
+      appData.books.push({
+        id: nowBase + i,
+        lang: template ? getBookLang(template) : detectLangFromTitle(title),
+        isbn: template ? (template.isbn || '') : '',
+        title: template ? template.title : title,
+        series: template ? (template.series || '') : '',
+        ar: template ? (template.ar || '') : '',
+        lexile: template ? (template.lexile || '') : '',
+        date: date,
+        count: readCount,
+        reader: selectedBulkReader,
+        memo: lineMemo,
+        photo: template ? (template.photo || '') : '',
+        logs: []
+      });
+    });
+
+    syncNormalizedBookLogs();
+    sortBooksByReadDate();
+
+    const success = await saveToGitHub(`Bulk add ${rawLines.length} books (${date})`);
+    btn.disabled = false;
+
+    if (success) {
+      document.getElementById('bulk-titles').value = '';
+      document.getElementById('bulk-memo').value = '';
+      document.getElementById('bulk-count').value = '1';
+      bulkPhotosBase64 = [];
+      document.getElementById('bulk-photo-preview-row').innerHTML = '';
+      document.getElementById('bulk-photo-placeholder').innerHTML = '여기를 눌러 펼친 책 사진 1~2장 선택<br><small style="color:#999">(책마다 중복 저장되지 않고 날짜별로만 가볍게 보관됩니다)</small>';
+      selectBulkReader('both', document.querySelectorAll('.bulk-child-opt')[0]);
+
+      alert(`${date} 기록 ${rawLines.length}권이 한 번에 저장되었습니다!`);
+      switchTab('list', document.querySelectorAll('.tab')[0]);
+      renderBooks();
+    } else {
+      appData.books = backupBooks;
+      appData.dailyPhotos = backupPhotos;
+    }
   }
 
   async function extractFromPhoto(mode) {
@@ -828,9 +1050,7 @@
             if (!title && info.title) {
               title = info.subtitle ? `${info.title}: ${info.subtitle}` : info.title;
             }
-            if (!isbn) {
-              isbn = extractIsbnFromIdentifiers(info.industryIdentifiers);
-            }
+            if (!isbn) isbn = extractIsbnFromIdentifiers(info.industryIdentifiers);
             if (!series && info.seriesInfo && info.seriesInfo.volumeSeries?.[0]?.seriesId) {
               series = info.seriesInfo.volumeSeries[0].seriesId;
             }
@@ -924,6 +1144,7 @@
       syncNormalizedBookLogs();
       sortBooksByReadDate();
       updateExistingBookNotice();
+      renderBulkQuickChips();
       renderBooks();
       return;
     }
@@ -956,7 +1177,8 @@
           appData = {
             dob1: parsed.dob1 || parsed.dob || '',
             dob2: parsed.dob2 || '',
-            books: Array.isArray(parsed.books) ? parsed.books : []
+            books: Array.isArray(parsed.books) ? parsed.books : [],
+            dailyPhotos: (parsed.dailyPhotos && typeof parsed.dailyPhotos === 'object') ? parsed.dailyPhotos : {}
           };
           syncNormalizedBookLogs();
           sortBooksByReadDate();
@@ -964,7 +1186,7 @@
           if (appData.dob2) document.getElementById('child2-dob').value = appData.dob2;
         }
       } else if (res.status === 404) {
-        appData = { dob1: '', dob2: '', books: [] };
+        appData = { dob1: '', dob2: '', books: [], dailyPhotos: {} };
         fileSha = null;
       }
     } catch (e) {
@@ -972,6 +1194,7 @@
     } finally {
       showLoading(false);
       updateExistingBookNotice();
+      renderBulkQuickChips();
       renderBooks();
     }
   }
@@ -1038,6 +1261,7 @@
     el.classList.add('active');
     document.getElementById('tab-' + tabName).classList.add('active');
     if (tabName === 'add') updateExistingBookNotice();
+    if (tabName === 'bulk') renderBulkQuickChips();
   }
 
   function handleImageUpload(event) {
@@ -1310,49 +1534,78 @@
       });
 
       if (filtered.length === 0) {
-        container.innerHTML = `<div style="text-align:center; padding:40px 0; color:#999;">등록된 책이 없습니다.<br>${isEditor ? '상단 <b>[+ 책 기록하기]</b>에서 첫 책을 올려보세요!' : '우측 상단 <b>[⚙️ 가족연동]</b>에서 토큰을 입력하면 기록할 수 있습니다.'}</div>`;
+        container.innerHTML = `<div style="text-align:center; padding:40px 0; color:#999;">등록된 책이 없습니다.<br>${isEditor ? '상단 <b>[+ 한 번에 기록]</b> 또는 <b>[+ 1권 상세]</b>에서 책을 올려보세요!' : '우측 상단 <b>[⚙️ 가족연동]</b>에서 토큰을 입력하면 기록할 수 있습니다.'}</div>`;
         return;
       }
 
-      container.innerHTML = filtered.map(b => {
-        const bookLang = getBookLang(b);
-        const ageBadges = getAgeBadgesHtml(b.reader, b.date);
-        const hasIndex = Boolean(b.ar || b.lexile);
-        const bookTotal = b.totalBookReads || b.count;
-        return `
-          <div class="book-card">
-            ${b.photo ? `<img src="${b.photo}" class="book-cover">` : `<div class="book-cover">표지<br>없음</div>`}
-            <div class="book-info">
-              ${b.series ? `<div class="book-series">${b.series}</div>` : ''}
-              <h3 class="book-title">${b.title}</h3>
-              <div class="badges">
-                <span class="badge ${bookLang}">${bookLang === 'ko' ? '한글책' : '영어책'}</span>
-                ${ageBadges}
-                ${b.ar ? `<span class="badge">AR ${b.ar}</span>` : ''}
-                ${b.lexile ? `<span class="badge">Lexile ${b.lexile}</span>` : ''}
-                ${!hasIndex && bookLang === 'en' ? `<span class="badge pending">지수 미입력</span>` : ''}
-              </div>
-              <div class="book-meta">
-                <span>기록일: ${b.date}${b.isbn ? ` · ISBN ${b.isbn}` : ''}</span>
-                ${isEditor ? `
-                  <div class="card-actions">
-                    <button class="btn-edit" onclick="openEditModal(${b.id})">정보·지수 수정</button>
-                    <button class="btn-del" onclick="deleteBook(${b.id})">삭제</button>
-                  </div>
-                ` : ''}
-              </div>
-              ${b.memo ? `<div style="font-size:12px; color:#555; margin-top:6px; background:#F8F9FA; padding:6px 8px; border-radius:6px;">💬 ${b.memo}</div>` : ''}
-              <div class="count-box">
-                ${isEditor 
-                  ? `<button class="btn-count" onclick="incrementCount(${b.id})">📖 이날 ${b.count}회 (+1)</button>`
-                  : `<span class="count-readonly">📖 이날 ${b.count}회 읽음</span>`
-                }
-                <span class="total-read-chip">이 책 총 ${bookTotal}회</span>
-              </div>
-            </div>
+      const byDate = new Map();
+      filtered.forEach(b => {
+        const d = b.date || '날짜 미상';
+        if (!byDate.has(d)) byDate.set(d, []);
+        byDate.get(d).push(b);
+      });
+
+      let html = '';
+      byDate.forEach((items, dateKey) => {
+        const photos = (appData.dailyPhotos && Array.isArray(appData.dailyPhotos[dateKey]))
+          ? appData.dailyPhotos[dateKey]
+          : [];
+
+        html += `
+          <div class="date-group-header">
+            <span class="date-group-title">📅 ${dateKey}</span>
+            <span class="date-group-count">${items.length}권</span>
           </div>
         `;
-      }).join('');
+
+        if (photos.length > 0) {
+          html += `<div class="daily-photo-strip">` +
+            photos.map(src => `<img src="${src}" class="daily-photo-thumb" alt="단체 사진">`).join('') +
+            `</div>`;
+        }
+
+        html += items.map(b => {
+          const bookLang = getBookLang(b);
+          const ageBadges = getAgeBadgesHtml(b.reader, b.date);
+          const hasIndex = Boolean(b.ar || b.lexile);
+          const bookTotal = b.totalBookReads || b.count;
+          return `
+            <div class="book-card">
+              ${b.photo ? `<img src="${b.photo}" class="book-cover">` : `<div class="book-cover">표지<br>없음</div>`}
+              <div class="book-info">
+                ${b.series ? `<div class="book-series">${b.series}</div>` : ''}
+                <h3 class="book-title">${b.title}</h3>
+                <div class="badges">
+                  <span class="badge ${bookLang}">${bookLang === 'ko' ? '한글책' : '영어책'}</span>
+                  ${ageBadges}
+                  ${b.ar ? `<span class="badge">AR ${b.ar}</span>` : ''}
+                  ${b.lexile ? `<span class="badge">Lexile ${b.lexile}</span>` : ''}
+                  ${!hasIndex && bookLang === 'en' ? `<span class="badge pending">지수 미입력</span>` : ''}
+                </div>
+                <div class="book-meta">
+                  <span>${b.isbn ? `ISBN ${b.isbn}` : 'ISBN 미입력'}</span>
+                  ${isEditor ? `
+                    <div class="card-actions">
+                      <button class="btn-edit" onclick="openEditModal(${b.id})">정보·지수 수정</button>
+                      <button class="btn-del" onclick="deleteBook(${b.id})">삭제</button>
+                    </div>
+                  ` : ''}
+                </div>
+                ${b.memo ? `<div style="font-size:12px; color:#555; margin-top:6px; background:#F8F9FA; padding:6px 8px; border-radius:6px;">💬 ${b.memo}</div>` : ''}
+                <div class="count-box">
+                  ${isEditor 
+                    ? `<button class="btn-count" onclick="incrementCount(${b.id})">📖 이날 ${b.count}회 (+1)</button>`
+                    : `<span class="count-readonly">📖 이날 ${b.count}회 읽음</span>`
+                  }
+                  <span class="total-read-chip">이 책 총 ${bookTotal}회</span>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      });
+
+      container.innerHTML = html;
     } catch (e) {
       console.error('renderBooks error:', e);
     }
@@ -1385,7 +1638,7 @@
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `우리집_영어독서기록_${new Date().toISOString().split('T')[0]}.json`;
+    a.download = `우리집_독서기록_${new Date().toISOString().split('T')[0]}.json`;
     a.click();
   }
 </script>

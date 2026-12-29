@@ -2309,6 +2309,17 @@
   },
   "vocab": [
     {
+      "id": 1798585985794,
+      "term": "take a bite",
+      "meaning": "한 입 먹어봐/한 번 해봐",
+      "bookTitle": "라즈키즈",
+      "example": "",
+      "date": "2026-12-29",
+      "mastered": false,
+      "reviewCount": 0,
+      "lastReviewed": ""
+    },
+    {
       "id": 1798428411442,
       "term": "time to crack this case",
       "meaning": "사건을 해결할 시간",

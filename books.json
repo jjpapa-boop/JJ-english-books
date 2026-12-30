@@ -2496,6 +2496,17 @@
   },
   "vocab": [
     {
+      "id": 1798606387221,
+      "term": "roll ~ into balls",
+      "meaning": "~을 동그랗게 빚다",
+      "bookTitle": "Pete the cat's groovy bake sale",
+      "example": "He rolls the dough into balls",
+      "date": "2026-12-30",
+      "mastered": false,
+      "reviewCount": 0,
+      "lastReviewed": ""
+    },
+    {
       "id": 1798606135128,
       "term": "ruin our trip",
       "meaning": "여행을 망치다",

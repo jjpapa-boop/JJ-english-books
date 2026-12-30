@@ -2496,6 +2496,17 @@
   },
   "vocab": [
     {
+      "id": 1798606135128,
+      "term": "ruin our trip",
+      "meaning": "여행을 망치다",
+      "bookTitle": "Pete the Cat's Family Road Trip",
+      "example": "",
+      "date": "2026-12-30",
+      "mastered": false,
+      "reviewCount": 0,
+      "lastReviewed": ""
+    },
+    {
       "id": 1798606037335,
       "term": "Right back at you",
       "meaning": "너도 마찬가지야, 나도 그래",

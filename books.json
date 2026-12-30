@@ -2496,6 +2496,17 @@
   },
   "vocab": [
     {
+      "id": 1798605813068,
+      "term": "platypuses",
+      "meaning": "오리너구리",
+      "bookTitle": "Pete the Cat and the Lost Tooth",
+      "example": "",
+      "date": "2026-12-30",
+      "mastered": false,
+      "reviewCount": 0,
+      "lastReviewed": ""
+    },
+    {
       "id": 1798585985794,
       "term": "take a bite",
       "meaning": "한 입 먹어봐/한 번 해봐",
